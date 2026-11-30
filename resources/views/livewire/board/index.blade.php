@@ -90,7 +90,7 @@
                             <th wire:key="head-{{ $day->toDateString() }}"
                                 @class([
                                     'sticky top-0 z-20 border-b border-r border-line px-1 py-1.5 text-center font-medium',
-                                    'bg-today text-ink' => $day->isToday(),
+                                    'bg-canvas bg-linear-to-b from-today to-today text-ink' => $day->isToday(),
                                     'bg-canvas text-ink-muted' => ! $day->isToday(),
                                 ])>
                                 <span class="block">{{ $this->weekday($day) }}</span>
