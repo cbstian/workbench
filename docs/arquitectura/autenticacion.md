@@ -46,7 +46,14 @@ Las rutas del panel usan el middleware `auth`; un visitante sin sesión es redir
 - Correo: `demo@workbench.test`
 - Contraseña: `password`
 
-Solo para desarrollo local. La creación de usuarios por consola (comando artisan, F-01) llega con la etapa E1.
+Solo para desarrollo local. El seeder también le da el rol admin en su espacio «Personal».
+
+## Comandos de consola
+
+| Comando | Qué hace |
+| --- | --- |
+| `php artisan workbench:super-admin [--name=] [--email=] [--password=] [--account=] [--workspace=]` | Crea un usuario Super admin con su Cuenta (F-01). Con `--workspace=` crea además un primer espacio. En cada espacio de su Cuenta (también los que cree después desde la web) queda además con rol admin, para poder estar en equipos y recibir tareas |
+| `php artisan workbench:grant-admin {email} [--workspace=nombre\|uuid]` | Da el rol admin a un Super admin existente en los espacios de su Cuenta (todos, o el indicado). Idempotente; sube miembro o cliente a admin; rechaza a quien no es Super admin de ese espacio. Ver `docs/permisos.md` |
 
 ## Servidor MCP (OAuth con Laravel Passport)
 

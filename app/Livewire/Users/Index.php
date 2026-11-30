@@ -58,6 +58,17 @@ class Index extends Component
     }
 
     /**
+     * Super admin of the workspace. They may also hold the admin role to be on
+     * project teams, but their row is never edited, removed or deactivated
+     * from this page.
+     */
+    #[Computed]
+    public function accountOwnerId(): int
+    {
+        return $this->workspace->ownerId();
+    }
+
+    /**
      * Ids of the admin's projects; null for the super admin, who sees everything.
      *
      * @return list<int>|null
@@ -266,6 +277,10 @@ class Index extends Component
     {
         $user = $this->findMember($uuid);
 
+        if ($this->refusesAccountOwner($user)) {
+            return;
+        }
+
         $this->dialog()
             ->question('¿Quitar a '.e($user->name).' de '.e($this->workspace->name).'?', 'Pierde el acceso a este espacio, a sus proyectos y a sus asignaciones. Su usuario sigue existiendo.')
             ->confirm('Quitar del espacio', 'remove', $uuid)
@@ -277,6 +292,10 @@ class Index extends Component
     {
         $this->authorize('manageMembers', $this->workspace);
         $user = $this->findMember($uuid);
+
+        if ($this->refusesAccountOwner($user)) {
+            return;
+        }
 
         $this->workspace->members()->detach($user->id);
 
@@ -317,6 +336,21 @@ class Index extends Component
 
         $this->toast()->success('Usuario restaurado')->send();
         $this->refreshLists();
+    }
+
+    /**
+     * The super admin cannot be removed from their own workspace: they would
+     * leave every project team and lose their assignments.
+     */
+    private function refusesAccountOwner(User $user): bool
+    {
+        if ($user->id !== $this->accountOwnerId) {
+            return false;
+        }
+
+        $this->toast()->error('No se puede quitar al Super admin', 'Es el dueño de la cuenta: siempre tiene acceso a este espacio.')->send();
+
+        return true;
     }
 
     private function findMember(string $uuid): User

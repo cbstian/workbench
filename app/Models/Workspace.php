@@ -36,6 +36,16 @@ class Workspace extends Model
     use HasFactory, HasPublicUuid, SoftDeletes, TracksDeleter;
 
     /**
+     * Id of the workspace's super admin (owner of its account).
+     */
+    public function ownerId(): int
+    {
+        return (int) ($this->relationLoaded('account')
+            ? $this->account?->owner_id
+            : Account::query()->whereKey($this->account_id)->value('owner_id'));
+    }
+
+    /**
      * Account that owns the workspace; its owner is the workspace's super admin.
      *
      * @return BelongsTo<Account, $this>

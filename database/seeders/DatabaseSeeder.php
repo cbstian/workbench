@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Actions\Authorization\SyncRolePermissions;
+use App\Actions\Workspaces\GrantAdminRoleToSuperAdmin;
 use App\Models\Account;
 use App\Models\User;
 use App\Models\Workspace;
@@ -33,7 +34,7 @@ class DatabaseSeeder extends Seeder
 
         $account = $owner->ownedAccount ?? Account::openFor($owner);
 
-        Workspace::query()->firstOrCreate(
+        $workspace = Workspace::query()->firstOrCreate(
             [
                 'account_id' => $account->id,
                 'name' => 'Personal',
@@ -42,6 +43,9 @@ class DatabaseSeeder extends Seeder
                 'created_by_id' => $owner->id,
             ],
         );
+
+        // The super admin is also admin of the workspace (RN-18).
+        app(GrantAdminRoleToSuperAdmin::class)->handle($owner, $workspace);
 
         $this->call([ProjectSeeder::class, WorkspaceSeeder::class, BoardSeeder::class, ClientPortalSeeder::class]);
     }

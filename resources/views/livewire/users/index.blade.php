@@ -70,7 +70,11 @@
                                 </div>
                             </td>
                             <td class="px-4 py-3">
-                                <x-badge :text="$memberRole->label()" :color="$memberRole->color()" light round />
+                                @if ($member->id === $this->accountOwnerId)
+                                    <x-badge text="Super admin" color="primary" round />
+                                @else
+                                    <x-badge :text="$memberRole->label()" :color="$memberRole->color()" light round />
+                                @endif
                             </td>
                             <td class="px-4 py-3 text-ink-muted">
                                 @if ($memberRole === \App\Enums\WorkspaceRole::Client)
@@ -87,7 +91,7 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-right">
-                                @if ($this->isOwner)
+                                @if ($this->isOwner && $member->id !== $this->accountOwnerId)
                                 <x-dropdown icon="ellipsis-horizontal" static>
                                     <x-dropdown.items icon="pencil-square" text="Editar" wire:click="edit('{{ $member->uuid }}')" />
                                     @can('impersonate', $member)

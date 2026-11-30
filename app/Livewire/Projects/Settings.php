@@ -64,6 +64,15 @@ class Settings extends Component
     }
 
     /**
+     * Super admin of the project's workspace, labelled as such in the team.
+     */
+    #[Computed]
+    public function ownerId(): int
+    {
+        return $this->project->workspace->ownerId();
+    }
+
+    /**
      * Admins and members of the workspace not yet on the team.
      *
      * @return list<array{label: string, value: int, description: string}>
@@ -76,7 +85,7 @@ class Settings extends Component
             ->whereNotIn('users.id', $this->team->modelKeys())
             ->orderBy('name')
             ->get(['users.id', 'users.name', 'users.email'])
-            ->map(fn (User $user): array => ['label' => $user->name, 'value' => $user->id, 'description' => $user->pivot->role->label().' · '.$user->email])
+            ->map(fn (User $user): array => ['label' => $user->name, 'value' => $user->id, 'description' => ($user->id === $this->ownerId ? 'Super admin' : $user->pivot->role->label()).' · '.$user->email])
             ->all();
     }
 

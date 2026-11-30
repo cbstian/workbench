@@ -179,11 +179,13 @@ class Index extends Component
     #[Computed]
     public function teamOptions(): array
     {
+        $ownerId = $this->workspace->ownerId();
+
         return $this->workspace->members()
             ->wherePivotIn('role', ['admin', 'member'])
             ->orderBy('name')
             ->get(['users.id', 'users.name'])
-            ->map(fn ($user): array => ['label' => $user->name, 'value' => $user->id, 'description' => $user->pivot->role->label()])
+            ->map(fn ($user): array => ['label' => $user->name, 'value' => $user->id, 'description' => $user->id === $ownerId ? 'Super admin' : $user->pivot->role->label()])
             ->all();
     }
 

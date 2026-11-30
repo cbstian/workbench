@@ -37,7 +37,9 @@
                                     <p class="truncate text-sm text-ink">{{ $member->name }}</p>
                                     <p class="truncate text-xs text-ink-muted">{{ $member->email }}</p>
                                 </div>
-                                @if ($memberRole)
+                                @if ($member->id === $this->ownerId)
+                                    <x-badge text="Super admin" color="primary" round />
+                                @elseif ($memberRole)
                                     <x-badge :text="$memberRole->label()" :color="$memberRole->color()" light round />
                                 @endif
                                 @can('manageTeam', $project)

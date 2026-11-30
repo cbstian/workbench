@@ -40,6 +40,17 @@ Lo exclusivo del Super admin (crear Workspaces, Clientes, Proyectos y usuarios, 
 | `member` | `tasks.view`, `tasks.create`, `tasks.update-assigned`, `wiki.project` |
 | `client` | `portal.view`, `portal.comment` (acceso fijo «ver, comentar», P-05) |
 
+### Super admin con rol admin
+
+Los equipos de Proyecto y los asignados de las Tareas solo aceptan usuarios con rol `admin` o `member` en el Workspace (RN-18, trigger `project_user_requires_internal_role`). Para que el Super admin pueda estar en equipos y recibir Tareas, también tiene el rol `admin` (fila en `workspace_user`, sincronizada a spatie por `WorkspaceMember`) en los Workspaces de su Cuenta.
+
+- `App\Actions\Workspaces\GrantAdminRoleToSuperAdmin` lo asigna: crea la membresía, sube `member` o `client` a `admin` (quitando sus vínculos con Clientes) o, si ya era admin, solo asegura el rol de spatie. Es idempotente y rechaza a quien no es dueño del Workspace.
+- La usan `workbench:super-admin` (con `--workspace=` crea un primer Workspace), la creación de Workspaces desde **Espacios de trabajo** (`WorkspaceForm::store`) y `DatabaseSeeder`.
+- Para Super admins que ya existían: `php artisan workbench:grant-admin {email} [--workspace=nombre|uuid]`. Sin `--workspace` aplica a todos los Workspaces de su Cuenta.
+- El rol admin no le resta nada: las Policies, el menú y `Project::scopeVisibleTo` preguntan primero por `ownsWorkspace()`, así que sigue viendo todos los Proyectos (no solo los de sus equipos), la wiki del Workspace, Clientes, Roles y toda la Administración.
+- En **Usuarios** aparece una sola vez, con la etiqueta «Super admin» y sin acciones (no se edita, desactiva, elimina ni quita del espacio a sí mismo; `remove` lo rechaza). Un admin lo ve en los equipos de sus Proyectos, pero no puede editarlo, quitarlo, desactivarlo ni suplantarlo. En el filtro por rol cuenta como Admin.
+- En el equipo del Proyecto y en sus candidatos se muestra como «Super admin».
+
 ### Perfil Admin
 
 - Ve solo los Proyectos de su equipo (`Project::scopeVisibleTo`) y los configura (`projects.update`, `projects.configure`); no crea ni borra Proyectos ni maneja su equipo.

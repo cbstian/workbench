@@ -2,8 +2,10 @@
 
 namespace App\Livewire\Forms;
 
+use App\Actions\Workspaces\GrantAdminRoleToSuperAdmin;
 use App\Models\User;
 use App\Models\Workspace;
+use Illuminate\Support\Facades\DB;
 use Livewire\Form;
 
 /**
@@ -42,17 +44,24 @@ class WorkspaceForm extends Form
     }
 
     /**
-     * Create a workspace in the account the user owns.
+     * Create a workspace in the account the user owns. The super admin joins
+     * it as admin too, so they can be on project teams (RN-18).
      */
     public function store(User $owner): Workspace
     {
         $validated = $this->validate();
 
-        $workspace = Workspace::query()->create([
-            'account_id' => $owner->ownedAccount->id,
-            'name' => $validated['name'],
-            'created_by_id' => $owner->id,
-        ]);
+        $workspace = DB::transaction(function () use ($owner, $validated): Workspace {
+            $workspace = Workspace::query()->create([
+                'account_id' => $owner->ownedAccount->id,
+                'name' => $validated['name'],
+                'created_by_id' => $owner->id,
+            ]);
+
+            app(GrantAdminRoleToSuperAdmin::class)->handle($owner, $workspace);
+
+            return $workspace;
+        });
 
         $this->reset();
 
