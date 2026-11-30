@@ -1,16 +1,27 @@
 <?php
 
-use App\Enums\BoardEntryStatus;
-use App\Enums\Permission;
 use App\Enums\ProjectPriorityLevel;
+use App\Enums\StatusCategory;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Board\Index;
-use App\Models\BoardEntry;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
 use Carbon\Carbon;
 use Livewire\Livewire;
+
+/**
+ * A task of the project in the first status of a category.
+ *
+ * @param  array<string, mixed>  $attributes
+ */
+function boardTask(Project $project, array $attributes = [], StatusCategory $category = StatusCategory::Unstarted): Task
+{
+    return Task::factory()->for($project)->create([
+        'status_id' => $project->statuses()->where('category', $category)->value('id'),
+        ...$attributes,
+    ]);
+}
 
 it('redirects guests to the login screen', function () {
     $this->get(route('board.index'))->assertRedirect(route('login'));
@@ -44,8 +55,8 @@ it('shows each person only the projects they can open', function () {
         ->assertSeeLivewire(Index::class)
         ->assertSeeText('Portal propio')
         ->assertSeeText('Asignado')
-        ->assertSeeText('Planificada')
-        ->assertSeeText('Sin trabajo');
+        ->assertSeeText('Color del estado')
+        ->assertSeeText('Sin tareas abiertas');
 
     Livewire::actingAs($member)
         ->test(Index::class)
@@ -54,115 +65,68 @@ it('shows each person only the projects they can open', function () {
         ->assertDontSeeText('Portal propio');
 });
 
-it('shares note editing with the project team and keeps pause for project editors', function () {
-    [$owner, $workspace] = superAdminWithWorkspace();
-    $project = Project::factory()->for($workspace)->create();
-    $member = User::factory()->memberOf($workspace)->create();
-    $project->members()->attach($member);
-    $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
-    $other = Project::factory()->for($workspace)->create();
-    $other->members()->attach($admin);
-    $client = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create();
-    $entry = BoardEntry::factory()->for($project)->create(['created_by_id' => $owner->id]);
-
-    expect($member->hasWorkspacePermission($workspace, Permission::BoardUpdate))->toBeTrue()
-        ->and($member->can('view', $entry))->toBeTrue()
-        ->and($member->can('update', $entry))->toBeTrue()
-        ->and($member->can('delete', $entry))->toBeTrue()
-        ->and($member->can('update', $project))->toBeFalse()
-        ->and($admin->can('update', $other))->toBeTrue()
-        ->and($admin->can('create', [BoardEntry::class, $project]))->toBeFalse()
-        ->and($client->can('viewAny', [BoardEntry::class, $workspace]))->toBeFalse()
-        ->and($owner->can('create', [BoardEntry::class, $project]))->toBeTrue();
-});
-
-it('rejects a note on a project or task the user cannot use', function () {
-    [$owner, $workspace] = superAdminWithWorkspace();
-    $project = Project::factory()->for($workspace)->create();
-    $member = User::factory()->memberOf($workspace)->create();
-    $project->members()->attach($member);
-    $foreign = Project::factory()->for($workspace)->create();
-    $foreignTask = Task::factory()->for($foreign)->create();
-    $otherWorkspace = Project::factory()->create();
-    $outside = BoardEntry::factory()->for($otherWorkspace)->create();
-
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('addEntry', $foreign->uuid, '2026-11-24', 'API', false, '')
-        ->assertNotFound();
-
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('addEntry', $project->uuid, '2026-11-24', 'API', false, $foreignTask->uuid)
-        ->assertNotFound();
-
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('toggleDone', $outside->uuid)
-        ->assertNotFound();
-
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('togglePause', $project->uuid)
-        ->assertForbidden();
-
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('setPriority', $project->uuid, ProjectPriorityLevel::Urgent->value)
-        ->assertForbidden();
-
-    expect(BoardEntry::query()->where('body', 'API')->exists())->toBeFalse();
-});
-
-it('creates a planned note, a done note, and marks one done', function () {
+it('shows a dated task on every day of its range and leaves undated tasks off', function () {
     $this->travelTo(Carbon::parse('2026-11-24 12:00:00'));
     [$owner, $workspace] = superAdminWithWorkspace();
-    $project = Project::factory()->for($workspace)->create(['name' => 'API pública']);
-    $task = Task::factory()->for($project)->create(['name' => 'Contrato']);
-    $member = User::factory()->memberOf($workspace)->create();
-    $project->members()->attach($member);
+    $project = Project::factory()->for($workspace)->create(['name' => 'Fechas']);
 
-    Livewire::actingAs($member)
-        ->test(Index::class)
-        ->call('addEntry', $project->uuid, '2026-11-24', '  API  ', false, $task->uuid)
-        ->assertReturned(true)
-        ->call('addEntry', $project->uuid, '2026-11-24', '   ', false, '')
-        ->assertReturned(false)
-        ->call('addEntry', $project->uuid, '2026-11-24', str_repeat('a', 81), false, '')
-        ->assertReturned(false)
-        ->call('addEntry', $project->uuid, 'no-es-fecha', 'API', false, '')
-        ->assertReturned(false)
-        ->call('addEntry', $project->uuid, '2026-11-23', 'Backup', true, '')
-        ->assertReturned(true);
+    $range = boardTask($project, ['name' => 'Rango lunes miércoles', 'starts_on' => '2026-11-23', 'ends_on' => '2026-11-25']);
+    boardTask($project, ['name' => 'Solo inicio', 'starts_on' => '2026-11-26']);
+    boardTask($project, ['name' => 'Solo término', 'ends_on' => '2026-11-27']);
+    boardTask($project, ['name' => 'Semana pasada', 'starts_on' => '2026-11-16', 'ends_on' => '2026-11-20']);
+    boardTask($project, ['name' => 'Sin fecha']);
+    Task::factory()->subtaskOf($range)->create(['name' => 'Subtarea fechada', 'starts_on' => '2026-11-24', 'ends_on' => '2026-11-24']);
+    boardTask($project, ['name' => 'Cerrada martes', 'starts_on' => '2026-11-24', 'ends_on' => '2026-11-24'], StatusCategory::Completed);
 
-    $planned = BoardEntry::query()->where('body', 'API')->first();
-    $done = BoardEntry::query()->where('body', 'Backup')->first();
+    $cells = Livewire::actingAs($owner)->test(Index::class)->instance()->rows->first()['cells'];
+    $names = fn (string $day): array => array_map(fn (Task $task): string => $task->name, $cells[$day]['tasks']);
 
-    expect($planned)->not->toBeNull()
-        ->and($planned->created_by_id)->toBe($member->id)
-        ->and($planned->status)->toBe(BoardEntryStatus::Planned)
-        ->and($planned->task_id)->toBe($task->id)
-        ->and($planned->workspace_id)->toBe($workspace->id)
-        ->and($done->status)->toBe(BoardEntryStatus::Done)
-        ->and($done->completed_by_id)->toBe($member->id)
-        ->and($done->isOverdue())->toBeFalse()
-        ->and(BoardEntry::query()->count())->toBe(2);
+    expect($names('2026-11-23'))->toBe(['Rango lunes miércoles'])
+        ->and($names('2026-11-24'))->toContain('Rango lunes miércoles', 'Subtarea fechada', 'Cerrada martes')
+        ->and($names('2026-11-25'))->toBe(['Rango lunes miércoles'])
+        ->and($names('2026-11-26'))->toBe(['Solo inicio'])
+        ->and($names('2026-11-27'))->toBe(['Solo término']);
 
     Livewire::actingAs($owner)
         ->test(Index::class)
-        ->call('toggleDone', $planned->uuid)
-        ->assertSee('data-entry="API" data-overdue="0"', false);
+        ->assertSee('data-task="Rango lunes miércoles"', false)
+        ->assertSee('data-task="Subtarea fechada"', false)
+        ->assertDontSee('data-task="Sin fecha"', false)
+        ->assertDontSee('data-task="Semana pasada"', false);
+});
 
-    expect($planned->fresh()->status)->toBe(BoardEntryStatus::Done)
-        ->and($planned->fresh()->completed_by_id)->toBe($owner->id);
+it('paints tasks with their status and priority colors', function () {
+    $this->travelTo(Carbon::parse('2026-11-24 12:00:00'));
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $status = $project->statuses()->where('category', StatusCategory::Started)->first();
+    $priority = $project->priorities()->orderByDesc('position')->first();
 
-    Livewire::actingAs($member)
+    boardTask($project, [
+        'name' => 'Con colores',
+        'starts_on' => '2026-11-24',
+        'ends_on' => '2026-11-24',
+        'status_id' => $status->id,
+        'priority_id' => $priority->id,
+    ]);
+
+    Livewire::actingAs($owner)
         ->test(Index::class)
-        ->call('updateEntry', $done->uuid, 'Respaldo', '')
-        ->call('deleteEntry', $done->uuid);
+        ->assertSee('border-left-color: '.$status->color, false)
+        ->assertSee('background-color: '.$priority->color, false)
+        ->assertSee('data-status="'.$status->name.'"', false);
+});
 
-    expect(BoardEntry::query()->where('body', 'Respaldo')->exists())->toBeFalse()
-        ->and(BoardEntry::query()->where('body', 'Backup')->exists())->toBeFalse();
+it('offers the new task button on the projects of the user team', function () {
+    [, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create();
+    $project = Project::factory()->for($workspace)->create();
+    $project->members()->attach($member);
+    Project::factory()->for($workspace)->create();
+
+    $board = Livewire::actingAs($member)->test(Index::class)->assertSee('board-task-create', false);
+
+    expect($board->instance()->creatableProjectIds)->toBe([$project->id => true]);
 });
 
 it('marks a project overdue only when its due date passed and it is not paused', function () {
@@ -181,17 +145,6 @@ it('marks a project overdue only when its due date passed and it is not paused',
     $current = Project::factory()->for($workspace)->create([
         'name' => 'Vence hoy',
         'due_on' => '2026-11-24',
-    ]);
-
-    BoardEntry::factory()->for($overdue)->create([
-        'body' => 'Nota vieja',
-        'occurs_on' => '2026-11-23',
-        'created_by_id' => $owner->id,
-    ]);
-    BoardEntry::factory()->for($overdue)->done()->create([
-        'body' => 'Nota cerrada',
-        'occurs_on' => '2026-11-23',
-        'created_by_id' => $owner->id,
     ]);
 
     $open = Task::factory()->for($overdue)->create([
@@ -216,8 +169,6 @@ it('marks a project overdue only when its due date passed and it is not paused',
         ->assertSee('data-open-overdue="1"', false)
         ->assertSee('data-project="Pausado vencido" data-project-overdue="0"', false)
         ->assertSee('data-paused="1"', false)
-        ->assertSee('data-entry="Nota vieja" data-overdue="1"', false)
-        ->assertSee('data-entry="Nota cerrada" data-overdue="0"', false)
         ->assertSee('data-project="Vence hoy" data-project-overdue="0"', false)
         ->set('onlyOverdue', true)
         ->assertSee('Vence ayer')
@@ -228,37 +179,28 @@ it('marks a project overdue only when its due date passed and it is not paused',
         ->assertSee('Vence ayer');
 });
 
-it('treats a day as worked only when it has a done note', function () {
+it('flags projects without an open task today', function () {
     $this->travelTo(Carbon::parse('2026-11-24 12:00:00'));
     [$owner, $workspace] = superAdminWithWorkspace();
-    $worked = Project::factory()->for($workspace)->create(['name' => 'Con trabajo', 'due_on' => null]);
-    $idle = Project::factory()->for($workspace)->create(['name' => 'Sin trabajo hoy', 'due_on' => null]);
-    $paused = Project::factory()->for($workspace)->paused()->create(['name' => 'En pausa hoy', 'due_on' => null]);
+    $busy = Project::factory()->for($workspace)->create(['name' => 'Con tarea hoy', 'due_on' => null]);
+    $idle = Project::factory()->for($workspace)->create(['name' => 'Solo cerradas', 'due_on' => null]);
+    Project::factory()->for($workspace)->paused()->create(['name' => 'En pausa hoy', 'due_on' => null]);
 
-    BoardEntry::factory()->for($worked)->done()->create([
-        'body' => 'Cerrado',
-        'occurs_on' => '2026-11-24',
-        'created_by_id' => $owner->id,
-    ]);
-    BoardEntry::factory()->for($idle)->create([
-        'body' => 'Pendiente',
-        'occurs_on' => '2026-11-24',
-        'created_by_id' => $owner->id,
-    ]);
+    boardTask($busy, ['name' => 'Abierta', 'starts_on' => '2026-11-23', 'ends_on' => '2026-11-25']);
+    boardTask($idle, ['name' => 'Cerrada', 'ends_on' => '2026-11-24'], StatusCategory::Completed);
 
     Livewire::actingAs($owner)
         ->test(Index::class)
-        ->assertSee('data-project="Con trabajo"', false)
         ->assertSee('data-date="2026-11-24" data-idle="0"', false)
         ->assertSee('data-date="2026-11-24" data-idle="1"', false)
         ->set('idleToday', true)
-        ->assertSee('Sin trabajo hoy')
-        ->assertDontSee('Con trabajo')
+        ->assertSee('Solo cerradas')
+        ->assertDontSee('Con tarea hoy')
         ->assertDontSee('En pausa hoy')
         ->set('idleToday', false)
         ->set('search', 'pausa')
         ->assertSee('En pausa hoy')
-        ->assertDontSee('Con trabajo');
+        ->assertDontSee('Con tarea hoy');
 });
 
 it('keeps the shared row order and a personal hide', function () {
@@ -345,16 +287,8 @@ it('uses America/Santiago for today when UTC is already the next day', function 
             'due_on' => '2026-11-21',
         ]);
 
-        BoardEntry::factory()->for($project)->create([
-            'body' => 'Ayer Santiago',
-            'occurs_on' => '2026-11-21',
-            'created_by_id' => $owner->id,
-        ]);
-        BoardEntry::factory()->for($project)->create([
-            'body' => 'Hoy Santiago',
-            'occurs_on' => '2026-11-22',
-            'created_by_id' => $owner->id,
-        ]);
+        boardTask($project, ['name' => 'Ayer Santiago', 'ends_on' => '2026-11-21']);
+        boardTask($project, ['name' => 'Hoy Santiago', 'ends_on' => '2026-11-22']);
 
         expect(today()->toDateString())->toBe('2026-11-22')
             ->and($project->isOverdue())->toBeTrue();
@@ -363,8 +297,8 @@ it('uses America/Santiago for today when UTC is already the next day', function 
             ->test(Index::class)
             ->assertSet('week', '2026-11-16')
             ->set('weekend', true)
-            ->assertSee('data-entry="Ayer Santiago" data-overdue="1"', false)
-            ->assertSee('data-entry="Hoy Santiago" data-overdue="0"', false);
+            ->assertSee('data-task="Ayer Santiago" data-status="Por hacer" data-overdue="1"', false)
+            ->assertSee('data-task="Hoy Santiago" data-status="Por hacer" data-overdue="0"', false);
     } finally {
         date_default_timezone_set($previous);
     }

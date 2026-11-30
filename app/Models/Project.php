@@ -210,16 +210,6 @@ class Project extends Model
     }
 
     /**
-     * Notes on the workspace board for this project.
-     *
-     * @return HasMany<BoardEntry, $this>
-     */
-    public function boardEntries(): HasMany
-    {
-        return $this->hasMany(BoardEntry::class);
-    }
-
-    /**
      * Users who hid this project on their own board.
      *
      * @return HasMany<BoardProjectHide, $this>

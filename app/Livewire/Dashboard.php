@@ -3,10 +3,8 @@
 namespace App\Livewire;
 
 use App\Actions\Tasks\MoveTaskToCategory;
-use App\Enums\BoardEntryStatus;
 use App\Enums\StatusCategory;
 use App\Enums\WorkspaceRole;
-use App\Models\BoardEntry;
 use App\Models\Project;
 use App\Models\ProjectPriority;
 use App\Models\Task;
@@ -299,23 +297,6 @@ class Dashboard extends Component
         $items[] = $this->projectDeadlineWarning();
 
         return array_values(array_filter($items, fn (array $item): bool => $item['count'] > 0));
-    }
-
-    /**
-     * Planned board notes of today, for the projects shown.
-     *
-     * @return Collection<int, BoardEntry>
-     */
-    #[Computed]
-    public function todayBoardEntries(): Collection
-    {
-        return BoardEntry::query()
-            ->whereIn('project_id', $this->projects->modelKeys())
-            ->whereDate('occurs_on', today())
-            ->where('status', BoardEntryStatus::Planned)
-            ->with('project:id,uuid,name,icon')
-            ->orderBy('position')
-            ->get();
     }
 
     /**

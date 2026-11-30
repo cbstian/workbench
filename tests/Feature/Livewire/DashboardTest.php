@@ -1,11 +1,9 @@
 <?php
 
-use App\Enums\BoardEntryStatus;
 use App\Enums\StatusCategory;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Dashboard;
 use App\Models\Account;
-use App\Models\BoardEntry;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -139,19 +137,6 @@ it('warns about work that needs attention', function () {
         ->and($warnings['high-undated']['examples'][0]['label'])->toBe('Urgente sin fecha')
         ->and($warnings['stalled']['examples'][0]['label'])->toBe('Estancada')
         ->and($warnings['project-deadlines']['examples'][0]['label'])->toContain('Portal');
-});
-
-it('lists the planned board notes of today', function () {
-    [$owner, $workspace] = superAdminWithWorkspace();
-    $project = Project::factory()->for($workspace)->create(['due_on' => null]);
-
-    BoardEntry::factory()->for($project)->create(['occurs_on' => today(), 'body' => 'Llamar al cliente', 'status' => BoardEntryStatus::Planned]);
-    BoardEntry::factory()->for($project)->create(['occurs_on' => today()->addDay(), 'body' => 'Nota de mañana', 'status' => BoardEntryStatus::Planned]);
-
-    Livewire::actingAs($owner)
-        ->test(Dashboard::class)
-        ->assertSeeText('Llamar al cliente')
-        ->assertDontSeeText('Nota de mañana');
 });
 
 it('completes a task from the home page', function () {

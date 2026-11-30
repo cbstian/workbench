@@ -19,6 +19,7 @@ return new class extends Migration
             $table->string('email');
             $table->timestampTz('email_verified_at')->nullable();
             $table->string('password');
+            $table->string('palette', 20)->default('roble');
             $table->rememberToken();
             $table->timestampsTz();
         });

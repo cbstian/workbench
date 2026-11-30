@@ -2,7 +2,7 @@
 
 > Diseño completo de la base de datos a partir de `docs/flujo-canonico.md` (E1–E10, RN-01–RN-27).
 > Motor: **PostgreSQL 18** (instalado: 18.6). Tablas, columnas y valores en inglés; prosa en español (RN-20).
-> Fecha: 2026-11-21. Actualizado: 2026-11-24 (E11 · Pizarra). Estado: **implementado** en las migraciones de dominio (sección 11 lista archivos, modelos y tests).
+> Fecha: 2026-11-21. Actualizado: 2026-11-30 (la Pizarra muestra Tareas; migraciones consolidadas). Estado: **implementado** en las migraciones de dominio (sección 11 lista archivos, modelos y tests).
 
 ## Índice
 
@@ -70,7 +70,7 @@
 | **Proyectos** | `projects`, `project_user`, `project_statuses`, `project_priorities`, `task_labels` | E4, E11 |
 | **Tareas** | `tasks`, `task_user`, `task_task_label`, `task_comments`, `task_comment_mentions`, `task_followers`, `task_attachments`, `task_activities` | E5, E6 |
 | **Vistas** | `project_task_views` | E7 |
-| **Pizarra** | `board_entries`, `board_project_hides` (y columnas de `projects`) | E11 |
+| **Pizarra** | `board_project_hides` (y columnas de `projects`); las celdas son las Tareas con fecha | E11 |
 | **Wiki** | `pages`, `page_comments`, `page_comment_mentions`, `page_followers`, `page_files`, `page_activities`, `wiki_labels`, `page_wiki_label` | E8 |
 | **Papelera** | vista `trash_items` | E9 |
 | **Framework** | `sessions`, `password_reset_tokens`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` | — |
@@ -559,27 +559,7 @@ Trigger `pages_enforce_same_wiki_parent`: el padre pertenece al mismo Workspace 
 ### 5.24 Tablas de spatie/laravel-permission
 `roles`, `permissions`, `model_has_roles`, `model_has_permissions`, `role_has_permissions`, con teams activado: `team_id → workspaces.id` (ya existe). Ver D-04 para la relación con `workspace_user.role`.
 
-### 5.25 `board_entries`
-Nota corta de un Proyecto en un día de la Pizarra (E11, RN-11). Varias por celda. No van a la papelera: se borran de verdad.
-
-| Columna | Tipo | Null | Nota |
-|---|---|---|---|
-| `id`, `uuid` | | no | |
-| `workspace_id` | `bigint` | no | FK `(project_id, workspace_id) → projects(id, workspace_id)` |
-| `project_id` | `bigint` | no | |
-| `task_id` | `bigint` | sí | FK `(task_id, project_id) → tasks(id, project_id)`. Null si la nota no apunta a una Tarea. Con `task_id` null la FK no se exige |
-| `occurs_on` | `date` | no | día de la columna |
-| `body` | `varchar(80)` | no | `CHECK (length(btrim(body)) > 0)` |
-| `status` | `varchar(16)` | no | `CHECK (status in ('planned','done'))` |
-| `position` | `bigint` | no | orden dentro de la celda. Huecos de 1024 |
-| `created_by_id` | `bigint → users` restrict | no | quién creó la nota |
-| `completed_at` | `timestamptz` | sí | `CHECK ((status = 'done') = (completed_at is not null))` |
-| `completed_by_id` | `bigint → users` restrict | sí | quién la marcó hecha |
-| Estándar | ✓ timestamps | | sin borrado lógico |
-
-Índice `(project_id, occurs_on)` para la semana visible y el conteo de notas vencidas (`status = planned` y `occurs_on` anterior a hoy).
-
-### 5.26 `board_project_hides`
+### 5.25 `board_project_hides`
 Proyecto que un usuario ocultó en su Pizarra. No cambia el tablero de los demás.
 
 | Columna | Tipo | Null | Nota |
@@ -608,7 +588,7 @@ Proyecto que un usuario ocultó en su Pizarra. No cambia el tablero de los demá
 | RN-24 Wiki del Workspace solo Super admin | `pages.project_id is null` identifica la wiki del Workspace | `PagePolicy` |
 | RN-25 / RN-26 Quién crea qué | `created_by_id` para auditoría | Policies |
 | RN-27 / A-23 No borrar el estado inicial | función `protect_initial_workflow_value()` con triggers en `project_statuses` y `project_priorities` (se extiende a la prioridad inicial, que también toma toda Tarea nueva): rechaza `deleted_at` no nulo si `is_initial` | la UI obliga a elegir otro inicial primero |
-| RN-11 Pizarra | `projects.priority` con `CHECK`; `board_entries.status` y cuerpo no vacío; hecha ⇔ `completed_at`; FK `(task_id, project_id)` impide una nota apuntando a una Tarea de otro Proyecto (A-25) | vencido, día trabajado y «hoy» en `America/Santiago` los calcula la aplicación. La pausa no archiva. Ocultar una fila es `board_project_hides`. El orden compartido es `projects.board_position` |
+| RN-11 Pizarra | `projects.priority` con `CHECK`; `tasks_calendar_index` (gist sobre el rango de fechas) para traer las Tareas de la semana | vencido, día sin tareas y «hoy» en `America/Santiago` los calcula la aplicación. La pausa no archiva. Ocultar una fila es `board_project_hides`. El orden compartido es `projects.board_position` |
 
 Ejemplo de FK compuesta (patrón usado en todo el modelo):
 
@@ -743,26 +723,21 @@ Las migraciones de dominio se reescribieron (no hay datos de producción); `migr
 
 | Archivo (`database/migrations/`) | Contenido |
 |---|---|
-| `0001_01_01_000000_create_users_table` | `users` con `uuid`, `timestamptz` y `unique (lower(email))` |
+| `0001_01_01_000000_create_users_table` | `users` con `uuid`, `palette`, `timestamptz` y `unique (lower(email))` |
 | `2026_11_09_220700_enable_postgres_extensions` | `pg_trgm`, `btree_gist`, `unaccent`, configuración `es_unaccent`, `immutable_tsvector()`, `forbid_mutation()` |
 | `2026_11_09_220701_create_accounts_table` | `accounts`; en `users`: `account_id`, desactivación y borrado lógico con autor |
 | `2026_11_09_220702_create_workspaces_table` | `workspaces`, `workspace_user` + `workspace_user_guard_role_change` |
 | `2026_11_09_220704_create_clients_table` | `clients`, `client_user` + `client_user_requires_client_role` |
 | `2026_11_09_220712_add_workspace_foreign_keys_to_permission_tables` | sin cambios (spatie `team_id → workspaces`) |
-| `2026_11_10_000437_create_projects_table` | `projects`, `project_user` + `project_user_requires_internal_role` |
+| `2026_11_10_000437_create_projects_table` | `projects` (con prioridad, término, pausa y orden de la Pizarra), `project_user`, `board_project_hides` + `project_user_requires_internal_role` |
 | `2026_11_10_000439_create_project_configuration_tables` | `project_statuses`, `project_priorities`, `task_labels` + `protect_initial_workflow_value` |
-| `2026_11_10_000440_create_tasks_table` | `tasks` (FK compuestas, `search_vector`, índices de kanban/listado/calendario/búsqueda), `task_user`, `task_task_label`, `task_comments`, `task_attachments`, `task_activities` + `tasks_enforce_single_level_subtask`, `tasks_apply_workflow`, append-only |
-| `2026_11_10_000441_create_wiki_tables` | `wiki_labels`, `pages` (con `search_vector`), `page_wiki_label`, `page_files`, `page_activities` + `pages_enforce_same_wiki_parent` (incluye ciclos), append-only |
+| `2026_11_10_000440_create_tasks_table` | `tasks` (FK compuestas, `search_vector`, índices de kanban/listado/calendario/búsqueda), `task_user`, `task_task_label`, `task_comments` (hilos de un nivel y `thread`), `task_comment_mentions`, `task_followers`, `task_attachments`, `task_activities` + `tasks_enforce_single_level_subtask`, `tasks_apply_workflow`, `task_comments_enforce_single_level_thread`, `task_comments_reply_keeps_thread`, append-only |
+| `2026_11_10_000441_create_wiki_tables` | `wiki_labels`, `pages` (con `search_vector`), `page_wiki_label`, `page_files`, `page_comments`, `page_comment_mentions`, `page_followers`, `client_page`, `page_activities` + `pages_enforce_same_wiki_parent` (incluye ciclos), triggers de hilos de comentarios, append-only |
 | `2026_11_10_000442_create_project_task_views_table` | `project_task_views` con `CHECK` en `view` |
-| `2026_11_10_000443_create_trash_items_view` | vista `trash_items` (incluye Workspaces; el índice de papelera de `workspaces` es por `account_id`) |
-| `2026_11_24_000000_create_board_tables` | prioridad, término, pausa y orden de `projects`; `board_entries`; `board_project_hides` |
-| `2026_11_24_000001_sync_board_permissions` | vuelve a correr `SyncRolePermissions` para otorgar `board.update` |
-| `2026_11_26_155048_add_comment_threads_mentions_and_followers` | `task_comments.parent_id`, `page_comments`, `*_comment_mentions`, `*_followers` + `*_comments_enforce_single_level_thread`; recrea `trash_items` con `page_comment` |
-| `2026_11_26_163533_add_thread_to_comments` | `task_comments.thread`, `page_comments.thread` + `*_comments_reply_keeps_thread` |
-| `2026_11_26_163534_sync_client_portal_permissions` | permisos `portal.view` y `portal.comment` del rol `client` |
+| `2026_11_10_000443_create_trash_items_view` | vista `trash_items` (incluye Workspaces y comentarios de Páginas; oculta las menciones en los títulos) |
 | `2026_11_26_155049_create_notifications_table` | `notifications` de Laravel (bandeja de avisos) |
 
-Se eliminaron `add_access_columns_to_users_table` y `add_workspace_and_client_to_projects_table` (absorbidas).
+Se eliminaron `add_access_columns_to_users_table`, `add_workspace_and_client_to_projects_table`, `create_board_tables`, `sync_board_permissions`, `add_palette_to_users_table`, `add_comment_threads_mentions_and_followers`, `add_thread_to_comments`, `sync_client_portal_permissions` y `create_client_page_table` (absorbidas). Las notas de la Pizarra (`board_entries`) se quitaron: la Pizarra muestra Tareas.
 
 ### 11.2 Modelos y piezas de soporte
 
@@ -797,7 +772,7 @@ Se eliminaron `add_access_columns_to_users_table` y `add_workspace_and_client_to
 | D-10 | Contenido rico como `text` (HTML saneado) | `jsonb` de bloques | Editor aún no definido; `text` es portable y la búsqueda se genera igual. Si el editor guarda bloques, se agrega `body_json jsonb` sin romper nada |
 | D-11 | Enums en `varchar` + `CHECK` | tipo `enum` de PostgreSQL | Alterar un enum nativo requiere migraciones delicadas |
 | D-12 | Filtros recordados en `jsonb` | tabla normalizada de filtros | Son preferencias de UI, se leen y escriben enteras; no se consultan por contenido |
-| D-13 | Pizarra compartida, orden compartido, ocultar personal, notas sin papelera | orden por usuario; notas en `trash_items` | La pizarra reemplaza una pizarra física común: todos ven las mismas notas y el mismo orden. Ocultar una fila es una preferencia. Las notas son apuntes del día, no elementos del flujo de RN-19 |
+| D-13 | Pizarra compartida de Tareas, orden compartido, ocultar personal | notas propias de la Pizarra (se usaron hasta 2026-11-30) | La pizarra reemplaza una pizarra física común: todos ven las mismas Tareas con fecha y el mismo orden. Ocultar una fila es una preferencia. Las notas duplicaban a las Tareas, así que se quitaron |
 
 ## 13. Extensiones previstas (fuera del MVP)
 

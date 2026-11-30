@@ -21,7 +21,6 @@ enum Permission: string
     case TasksUpdateAssigned = 'tasks.update-assigned';
     case ProjectWiki = 'wiki.project';
     case ProjectTrash = 'trash.project';
-    case BoardUpdate = 'board.update';
     case PortalView = 'portal.view';
     case PortalComment = 'portal.comment';
 
@@ -56,7 +55,6 @@ enum Permission: string
             self::TasksUpdateAssigned => 'Editar las tareas que tiene asignadas',
             self::ProjectWiki => 'Ver y editar la wiki de sus proyectos',
             self::ProjectTrash => 'Ver y restaurar la papelera de sus proyectos',
-            self::BoardUpdate => 'Crear y editar notas en la pizarra de sus proyectos',
             self::PortalView => 'Ver en su portal los proyectos y la documentación visibles para su cliente',
             self::PortalComment => 'Comentar en la conversación con el cliente de tareas y páginas',
         };

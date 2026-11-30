@@ -14,6 +14,10 @@ return new class extends Migration
      * workspace wiki, otherwise to the project wiki (RN-09, RN-24). Subpages
      * stay in the parent's wiki and never form cycles. Files live inside
      * pages, wiki labels are per workspace and history is append-only.
+     *
+     * Page comments work like task comments: one-level threads, mentions and
+     * the internal / client conversations (RN-10, P-04). Workspace-wiki pages
+     * are shared with clients one by one through client_page.
      */
     public function up(): void
     {
@@ -88,6 +92,56 @@ return new class extends Migration
                 ->references(['id', 'workspace_id'])->on('pages');
         });
 
+        Schema::create('page_comments', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('uuid')->unique()->default(DB::raw('uuidv7()'));
+            $table->unsignedBigInteger('workspace_id');
+            $table->unsignedBigInteger('page_id');
+            $table->foreignId('parent_id')->nullable()->constrained('page_comments')->restrictOnDelete();
+            $table->text('thread')->default('internal');
+            $table->foreignId('user_id')->constrained()->restrictOnDelete();
+            $table->text('body');
+            $table->timestampTz('edited_at')->nullable();
+            $table->timestampsTz();
+            $table->softDeletesTz();
+            $table->foreignId('deleted_by_id')->nullable()->constrained('users')->restrictOnDelete();
+
+            $table->foreign(['page_id', 'workspace_id'])
+                ->references(['id', 'workspace_id'])->on('pages');
+        });
+
+        Schema::create('page_comment_mentions', function (Blueprint $table) {
+            $table->foreignId('page_comment_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+
+            $table->primary(['page_comment_id', 'user_id']);
+        });
+
+        Schema::create('page_followers', function (Blueprint $table) {
+            $table->foreignId('page_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->boolean('is_following')->default(true);
+            $table->timestampsTz();
+
+            $table->primary(['page_id', 'user_id']);
+        });
+
+        Schema::create('client_page', function (Blueprint $table) {
+            $table->unsignedBigInteger('workspace_id');
+            $table->unsignedBigInteger('client_id');
+            $table->unsignedBigInteger('page_id');
+
+            $table->primary(['page_id', 'client_id']);
+            $table->index(['client_id', 'page_id']);
+
+            $table->foreign(['page_id', 'workspace_id'])
+                ->references(['id', 'workspace_id'])->on('pages')
+                ->cascadeOnDelete();
+            $table->foreign(['client_id', 'workspace_id'])
+                ->references(['id', 'workspace_id'])->on('clients')
+                ->cascadeOnDelete();
+        });
+
         Schema::create('page_activities', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('workspace_id');
@@ -113,6 +167,8 @@ return new class extends Migration
         DB::statement("alter table wiki_labels add constraint wiki_labels_color_hex check (color ~ '^#[0-9a-fA-F]{6}$')");
         DB::statement('alter table pages add constraint pages_parent_is_not_self check (parent_id is null or parent_id <> id)');
         DB::statement('alter table page_files add constraint page_files_size_bytes_positive check (size_bytes >= 0)');
+        DB::statement('alter table page_comments add constraint page_comments_parent_is_not_self check (parent_id is null or parent_id <> id)');
+        DB::statement("alter table page_comments add constraint page_comments_thread_valid check (thread in ('internal', 'client'))");
 
         DB::statement('create unique index wiki_labels_workspace_id_name_active_unique on wiki_labels (workspace_id, lower(name)) where deleted_at is null');
         DB::statement('create index wiki_labels_trash_index on wiki_labels (workspace_id, deleted_at) where deleted_at is not null');
@@ -123,6 +179,12 @@ return new class extends Migration
         DB::statement('create index pages_trash_index on pages (workspace_id, deleted_at) where deleted_at is not null');
         DB::statement('create index page_files_page_id_index on page_files (page_id) where deleted_at is null');
         DB::statement('create index page_files_trash_index on page_files (workspace_id, deleted_at) where deleted_at is not null');
+        DB::statement('create index page_comments_page_id_created_at_index on page_comments (page_id, created_at) where deleted_at is null');
+        DB::statement('create index page_comments_parent_id_created_at_index on page_comments (parent_id, created_at) where deleted_at is null and parent_id is not null');
+        DB::statement('create index page_comments_page_id_thread_index on page_comments (page_id, thread) where deleted_at is null');
+        DB::statement('create index page_comments_trash_index on page_comments (workspace_id, deleted_at) where deleted_at is not null');
+        DB::statement('create index page_comment_mentions_user_id_index on page_comment_mentions (user_id)');
+        DB::statement('create index page_followers_user_id_index on page_followers (user_id)');
         DB::statement('create index page_activities_page_id_created_at_index on page_activities (page_id, created_at desc)');
         DB::statement('create index page_activities_created_at_brin on page_activities using brin (created_at)');
 
@@ -177,6 +239,51 @@ return new class extends Migration
             before update or delete on page_activities
             for each row
             execute function forbid_mutation();
+
+            create or replace function page_comments_enforce_single_level_thread()
+            returns trigger
+            language plpgsql
+            as $$
+            begin
+                if new.parent_id is null then
+                    return new;
+                end if;
+
+                if not exists (
+                    select 1 from page_comments p
+                    where p.id = new.parent_id and p.parent_id is null and p.page_id = new.page_id
+                ) then
+                    raise exception 'A reply must answer a root comment of the same page'
+                        using errcode = 'check_violation';
+                end if;
+
+                return new;
+            end;
+            $$;
+
+            create trigger page_comments_enforce_single_level_thread
+            before insert or update of parent_id, page_id on page_comments
+            for each row execute function page_comments_enforce_single_level_thread();
+
+            create or replace function page_comments_reply_keeps_thread()
+            returns trigger
+            language plpgsql
+            as $$
+            begin
+                if new.parent_id is not null and not exists (
+                    select 1 from page_comments p where p.id = new.parent_id and p.thread = new.thread
+                ) then
+                    raise exception 'A reply must stay in the thread of its root comment'
+                        using errcode = 'check_violation';
+                end if;
+
+                return new;
+            end;
+            $$;
+
+            create trigger page_comments_reply_keeps_thread
+            before insert or update of parent_id, thread on page_comments
+            for each row execute function page_comments_reply_keeps_thread();
             SQL);
     }
 
@@ -186,11 +293,17 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('page_activities');
+        Schema::dropIfExists('client_page');
+        Schema::dropIfExists('page_followers');
+        Schema::dropIfExists('page_comment_mentions');
+        Schema::dropIfExists('page_comments');
         Schema::dropIfExists('page_files');
         Schema::dropIfExists('page_wiki_label');
         Schema::dropIfExists('pages');
         Schema::dropIfExists('wiki_labels');
 
+        DB::statement('drop function if exists page_comments_reply_keeps_thread()');
+        DB::statement('drop function if exists page_comments_enforce_single_level_thread()');
         DB::statement('drop function if exists pages_enforce_same_wiki_parent()');
     }
 };

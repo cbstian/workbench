@@ -69,34 +69,14 @@
                         </x-slot:actions>
                     @endif
 
-                    @if ($this->todayTasks->isEmpty() && $this->todayBoardEntries->isEmpty())
+                    @if ($this->todayTasks->isEmpty())
                         <x-ui.empty-state icon="sun" title="Nada vence hoy" description="Revisa lo que viene en los próximos días." class="py-8" />
                     @else
-                        @if ($this->todayTasks->isNotEmpty())
-                            <ul class="divide-y divide-line rounded-lg border border-line bg-surface">
-                                @foreach ($this->todayTasks->take(\App\Livewire\Dashboard::LIST_LIMIT) as $task)
-                                    @include('livewire.dashboard.partials.task-row')
-                                @endforeach
-                            </ul>
-                        @endif
-
-                        @if ($this->todayBoardEntries->isNotEmpty())
-                            <div class="rounded-lg border border-dashed border-line-strong px-4 py-3">
-                                <div class="mb-2 flex items-center justify-between gap-2">
-                                    <p class="text-xs font-medium text-ink-muted">Notas de la pizarra para hoy</p>
-                                    <a href="{{ route('board.index') }}" wire:navigate class="text-xs text-ink-muted underline-offset-4 hover:text-ink hover:underline">Abrir pizarra</a>
-                                </div>
-                                <ul class="space-y-1.5">
-                                    @foreach ($this->todayBoardEntries as $entry)
-                                        <li wire:key="entry-{{ $entry->id }}" class="flex items-baseline gap-2 text-sm">
-                                            <x-icon icon="pencil-square" class="size-3.5 shrink-0 self-center text-ink-subtle" />
-                                            <span class="min-w-0 truncate text-ink">{{ $entry->body }}</span>
-                                            <span class="shrink-0 truncate text-xs text-ink-muted">{{ $entry->project->icon }} {{ $entry->project->name }}</span>
-                                        </li>
-                                    @endforeach
-                                </ul>
-                            </div>
-                        @endif
+                        <ul class="divide-y divide-line rounded-lg border border-line bg-surface">
+                            @foreach ($this->todayTasks->take(\App\Livewire\Dashboard::LIST_LIMIT) as $task)
+                                @include('livewire.dashboard.partials.task-row')
+                            @endforeach
+                        </ul>
                     @endif
                 </x-ui.section>
             </div>

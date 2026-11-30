@@ -14,6 +14,10 @@ return new class extends Migration
      * workspace (RN-02, RN-13, A-04). Its team holds admins and members only,
      * never client users (RN-21); task assignees reference this table, which
      * is how RN-18 reaches the database.
+     *
+     * Priority, due date and pause feed the workspace board (E11). The row
+     * order (board_position) is shared by the workspace; hiding a row is per
+     * user (board_project_hides).
      */
     public function up(): void
     {
@@ -26,6 +30,11 @@ return new class extends Migration
             $table->text('description')->nullable();
             $table->string('icon', 32)->nullable();
             $table->boolean('is_visible_to_client')->default(false);
+            $table->string('priority', 16)->default('none');
+            $table->date('due_on')->nullable();
+            $table->timestampTz('paused_at')->nullable();
+            $table->foreignId('paused_by_id')->nullable()->constrained('users')->restrictOnDelete();
+            $table->bigInteger('board_position')->default(0);
             $table->foreignId('created_by_id')->constrained('users')->restrictOnDelete();
             $table->timestampsTz();
             $table->softDeletesTz();
@@ -57,6 +66,16 @@ return new class extends Migration
                 ->cascadeOnDelete();
         });
 
+        Schema::create('board_project_hides', function (Blueprint $table) {
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('project_id')->constrained()->cascadeOnDelete();
+            $table->timestampTz('created_at')->useCurrent();
+
+            $table->primary(['user_id', 'project_id']);
+        });
+
+        DB::statement("alter table projects add constraint projects_priority_check check (priority in ('none', 'low', 'medium', 'high', 'urgent'))");
+        DB::statement('create index projects_workspace_board_position_index on projects (workspace_id, board_position) where deleted_at is null');
         DB::statement('create index projects_workspace_id_name_active_index on projects (workspace_id, name) where deleted_at is null');
         DB::statement('create index projects_name_trgm_index on projects using gin (name gin_trgm_ops) where deleted_at is null');
         DB::statement('create index projects_trash_index on projects (workspace_id, deleted_at) where deleted_at is not null');
@@ -93,6 +112,7 @@ return new class extends Migration
      */
     public function down(): void
     {
+        Schema::dropIfExists('board_project_hides');
         Schema::dropIfExists('project_user');
         Schema::dropIfExists('projects');
 

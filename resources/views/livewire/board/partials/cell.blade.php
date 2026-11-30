@@ -1,53 +1,42 @@
 {{--
-    A day cell. Click the empty area (or +) to write a planned note; check
-    «Ya hecho» to log work that was not planned. Enter saves.
+    A day cell: the tasks whose dates cover the day. Clicking the empty area
+    (or +) opens the new task modal with that day as start and end.
 
-    Expects $project, $date, $entries, $idle, $taskUuid, $choices, $onProjectRow.
+    Expects $project, $date, $tasks, $idle and $canCreate. Alpine scope comes
+    from the table, so the cell carries no state of its own.
 --}}
+@php($isToday = $date === today()->toDateString())
 <td @class([
         'relative border-b border-r border-line p-1 align-top',
-        'bg-today' => $date === today()->toDateString() && ! $project->isPaused(),
-        'bg-canvas' => $date !== today()->toDateString() || $project->isPaused(),
+        'bg-today' => $isToday && ! $project->isPaused(),
+        'bg-canvas' => ! $isToday || $project->isPaused(),
+        'cursor-copy' => $canCreate,
     ])
-    @if ($this->canEditNotes)
-        x-data="{ adding: false, body: '', done: false }"
-        @click="if (!adding && $event.target === $el) { adding = true; $nextTick(() => $refs.note.focus()) }"
+    @if ($canCreate)
+        x-on:click="if ($event.target === $el || $event.target.dataset.cellBody !== undefined) $dispatch('board-task-create', { project: @js($project->uuid), date: @js($date) })"
     @endif
     data-date="{{ $date }}" data-idle="{{ $idle ? '1' : '0' }}">
     @if ($idle)
-        <span class="absolute top-1 right-1 z-[1] size-1 rounded-full bg-ink-subtle" title="Sin trabajo este día">
-            <span class="sr-only">Sin trabajo este día</span>
+        <span class="absolute top-1 right-1 z-[1] size-1 rounded-full bg-ink-subtle" title="Sin tareas abiertas este día">
+            <span class="sr-only">Sin tareas abiertas este día</span>
         </span>
     @endif
 
-    <div @class([
+    <div data-cell-body @class([
         'relative flex min-h-8 flex-col gap-1',
         'opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100' => $project->isPaused(),
     ])>
-        @foreach ($entries as $entry)
-            @include('livewire.board.partials.entry', ['entry' => $entry, 'choices' => $choices, 'onProjectRow' => $onProjectRow])
+        @foreach ($tasks as $task)
+            @include('livewire.board.partials.task', ['task' => $task, 'date' => $date])
         @endforeach
 
-        @if ($this->canEditNotes)
-            <button type="button" x-show="!adding" @click.stop="adding = true; $nextTick(() => $refs.note.focus())"
-                    class="rounded text-ink-subtle opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover:opacity-100">
-                <span class="sr-only">Agregar nota</span>
+        @if ($canCreate)
+            <button type="button"
+                    x-on:click.stop="$dispatch('board-task-create', { project: @js($project->uuid), date: @js($date) })"
+                    class="self-start rounded px-1 text-ink-subtle opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover:opacity-100">
+                <span class="sr-only">Nueva tarea en {{ $project->name }} el {{ $date }}</span>
                 <span aria-hidden="true">+</span>
             </button>
-            <form x-show="adding" x-cloak class="space-y-1" @submit.prevent="
-                $wire.addEntry(@js($project->uuid), @js($date), body, done, @js($taskUuid)).then((saved) => {
-                    if (saved) { adding = false; body = ''; done = false }
-                })
-            " @click.stop>
-                <input x-ref="note" x-model="body" maxlength="80" placeholder="Nota"
-                       @keydown.escape="adding = false"
-                       class="w-full rounded border border-line bg-surface px-1 py-0.5 text-[11px] text-ink placeholder:text-ink-subtle"
-                       aria-label="Nueva nota" />
-                <label class="flex items-center gap-1 text-[10px] text-ink-muted">
-                    <input type="checkbox" x-model="done" class="size-3 rounded border-line text-accent" />
-                    Ya hecho
-                </label>
-            </form>
         @endif
     </div>
 </td>

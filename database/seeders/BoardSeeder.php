@@ -2,9 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Enums\BoardEntryStatus;
 use App\Enums\ProjectPriorityLevel;
-use App\Models\BoardEntry;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -12,22 +10,16 @@ use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 /**
- * A week of shared board notes for the demo workspace, plus priorities,
- * due dates and a couple of paused projects.
+ * Dated tasks around the current week for the demo workspace, so the board
+ * has something to show, plus priorities, due dates and a couple of paused
+ * projects.
  */
 class BoardSeeder extends Seeder
 {
     /**
-     * Notes in the style of a physical whiteboard.
-     *
      * @var list<string>
      */
-    private const NOTES = ['Update', 'API', 'Backup', 'Reporte', 'Revisión', 'Deploy', 'Diseño', 'Llamada', 'Datos', 'Fix'];
-
-    /**
-     * @var list<string>
-     */
-    private const TASKS = ['Informe semanal', 'Integración API', 'Respaldo', 'Diseño', 'Revisión', 'Publicación'];
+    private const TASKS = ['Informe semanal', 'Integración API', 'Respaldo', 'Diseño', 'Revisión', 'Publicación', 'Llamada con cliente', 'Deploy', 'Reporte', 'Fix'];
 
     public function run(): void
     {
@@ -39,7 +31,7 @@ class BoardSeeder extends Seeder
 
         $workspace = $owner->ownedWorkspaces()->first();
 
-        if ($workspace === null || BoardEntry::query()->where('workspace_id', $workspace->id)->exists()) {
+        if ($workspace === null || Task::query()->where('workspace_id', $workspace->id)->whereIn('name', self::TASKS)->exists()) {
             return;
         }
 
@@ -81,42 +73,38 @@ class BoardSeeder extends Seeder
         }
 
         foreach ($projects->take(12)->values() as $index => $project) {
-            $task = null;
+            $statuses = $project->statuses()->pluck('id')->all();
+            $priorities = $project->priorities()->pluck('id')->all();
 
-            if ($index < count(self::TASKS)) {
+            foreach (range(0, 2) as $slot) {
+                $offset = ($index + $slot * 2) % 6;
+                $length = ($index + $slot) % 3;
+                $startsOn = $monday->copy()->addDays($offset);
+
                 $task = Task::factory()->for($project)->create([
-                    'name' => self::TASKS[$index],
+                    'name' => self::TASKS[($index + $slot) % count(self::TASKS)],
                     'created_by_id' => $owner->id,
-                    'ends_on' => $index === 1 ? $today->copy()->subDays(2)->toDateString() : null,
+                    'status_id' => $statuses[($index + $slot) % count($statuses)],
+                    'priority_id' => $priorities[($index * 2 + $slot) % count($priorities)],
+                    'starts_on' => $slot === 2 ? null : $startsOn->toDateString(),
+                    'ends_on' => $startsOn->copy()->addDays($length)->toDateString(),
+                    'position' => ($slot + 1) * 1024,
                 ]);
 
-                if ($index === 0) {
+                if ($index === 0 && $slot === 0) {
                     Task::factory()->subtaskOf($task)->create([
                         'name' => 'Borrador',
-                        'created_by_id' => $owner->id,
+                        'starts_on' => $startsOn->toDateString(),
+                        'ends_on' => $startsOn->toDateString(),
                     ]);
                 }
             }
 
-            foreach (range(0, 4) as $dayOffset) {
-                if (($index + $dayOffset) % 3 === 0) {
-                    continue;
-                }
-
-                $date = $monday->copy()->addDays($dayOffset);
-                $done = $date->lt($today) ? $index % 4 !== 0 : $date->isSameDay($today) && $index % 2 === 0;
-
-                BoardEntry::factory()->for($project)->create([
-                    'occurs_on' => $date->toDateString(),
-                    'body' => self::NOTES[($index + $dayOffset) % count(self::NOTES)],
-                    'status' => $done ? BoardEntryStatus::Done : BoardEntryStatus::Planned,
-                    'task_id' => $task !== null && $dayOffset % 2 === 0 ? $task->id : null,
-                    'created_by_id' => $owner->id,
-                    'completed_at' => $done ? $date->copy()->setTime(18, 0) : null,
-                    'completed_by_id' => $done ? $owner->id : null,
-                    'position' => ($dayOffset + 1) * 1024,
-                ]);
-            }
+            Task::factory()->for($project)->create([
+                'name' => 'Pendiente sin fecha',
+                'created_by_id' => $owner->id,
+                'position' => 4 * 1024,
+            ]);
         }
     }
 }

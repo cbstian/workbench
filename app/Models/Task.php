@@ -109,13 +109,15 @@ class Task extends Model implements Commentable
     }
 
     /**
-     * Board notes linked to this task.
+     * Dated tasks whose days overlap [$from, $to]. A task with a single date
+     * lasts that day. Matches tasks_calendar_index, so the board stays fast.
      *
-     * @return HasMany<BoardEntry, $this>
+     * @param  Builder<Task>  $query
      */
-    public function boardEntries(): HasMany
+    public function scopeCoveringDays(Builder $query, string $from, string $to): void
     {
-        return $this->hasMany(BoardEntry::class);
+        $query->where(fn (Builder $query) => $query->whereNotNull('starts_on')->orWhereNotNull('ends_on'))
+            ->whereRaw("daterange(coalesce(starts_on, ends_on), coalesce(ends_on, starts_on), '[]') && daterange(?::date, ?::date, '[]')", [$from, $to]);
     }
 
     /**

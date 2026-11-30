@@ -11,7 +11,8 @@ return new class extends Migration
      * The trash bin (RN-19) is a read-only view over every soft-deletable
      * table, so nothing is copied or kept in sync. Only the rows a user
      * deleted show up: children of a trashed project stay hidden through it
-     * without being marked themselves.
+     * without being marked themselves. Mention tokens are hidden from
+     * comment titles.
      */
     public function up(): void
     {
@@ -46,7 +47,7 @@ return new class extends Migration
             from tasks t where t.deleted_at is not null
             union all
             select 'task_comment', c.id, c.uuid, c.workspace_id, t.project_id,
-                   left(c.body, 120), c.deleted_at, c.deleted_by_id
+                   left(regexp_replace(c.body, '@\[[0-9a-fA-F-]{36}\]', '@…', 'g'), 120), c.deleted_at, c.deleted_by_id
             from task_comments c join tasks t on t.id = c.task_id where c.deleted_at is not null
             union all
             select 'task_attachment', a.id, a.uuid, a.workspace_id, t.project_id,
@@ -60,6 +61,10 @@ return new class extends Migration
             select 'page_file', f.id, f.uuid, f.workspace_id, g.project_id,
                    f.original_name, f.deleted_at, f.deleted_by_id
             from page_files f join pages g on g.id = f.page_id where f.deleted_at is not null
+            union all
+            select 'page_comment', c.id, c.uuid, c.workspace_id, g.project_id,
+                   left(regexp_replace(c.body, '@\[[0-9a-fA-F-]{36}\]', '@…', 'g'), 120), c.deleted_at, c.deleted_by_id
+            from page_comments c join pages g on g.id = c.page_id where c.deleted_at is not null
             union all
             select 'wiki_label', l.id, null, l.workspace_id, null,
                    l.name, l.deleted_at, l.deleted_by_id

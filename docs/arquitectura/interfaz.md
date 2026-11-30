@@ -72,7 +72,7 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 
 ### Inicio
 
-- `App\Livewire\Dashboard` (`/dashboard`) resume el trabajo abierto de los Proyectos que el usuario puede abrir, sin los que están en pausa: cifras (Atrasadas, Para hoy, Próximos 7 días, Sin fecha de término) que llevan a `/tareas` filtrado, listas «Atrasadas» y «Para hoy» (más las notas de la Pizarra planificadas para hoy), «Requiere atención» y la agenda de los próximos 7 días agrupada por día.
+- `App\Livewire\Dashboard` (`/dashboard`) resume el trabajo abierto de los Proyectos que el usuario puede abrir, sin los que están en pausa: cifras (Atrasadas, Para hoy, Próximos 7 días, Sin fecha de término) que llevan a `/tareas` filtrado, listas «Atrasadas» y «Para hoy», «Requiere atención» y la agenda de los próximos 7 días agrupada por día.
 - Cuenta raíces y subtareas abiertas (`completed_at` nulo). Orden: prioridad, término, nombre. Cada lista muestra 10 y enlaza al resto.
 - «Todo el equipo / Solo mías» (`mias` en la URL) filtra por asignado.
 - Avisos de «Requiere atención» (solo los que tienen casos): alta prioridad sin término (las dos prioridades de mayor posición de cada Proyecto, no la inicial), sin responsable con término en ≤ 7 días (solo en modo equipo), detenidas (categoría «En curso» sin cambios hace 14 días) y Proyectos vencidos o por vencer.
@@ -82,11 +82,12 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 ### Pizarra (E11)
 
 - `App\Livewire\Board\Index` (`/pizarra`, junto a Inicio, habilidad `view-projects`) es la pizarra del Workspace: filas de Proyectos y columnas de la semana (lunes a viernes; «Fin de semana» suma sábado y domingo). Pensada para un monitor vertical: columna de Proyecto fija, días en un contenedor con scroll, columna de hoy con `bg-today`.
-- Columna de Proyecto (`w-56`): punto de prioridad y nombre (hasta dos líneas) arriba; término y avisos debajo; al pie, «N tareas» (despliega las subfilas) y Pausar/Ocultar. El asa para reordenar vive en el margen izquierdo y solo aparece al pasar el mouse, sin quitar ancho al nombre.
+- Columna de Proyecto (`w-56`): punto de prioridad y nombre (hasta dos líneas) arriba; término y avisos debajo; al pie, Tareas vencidas y Pausar/Ocultar. El asa para reordenar vive en el margen izquierdo y solo aparece al pasar el mouse, sin quitar ancho al nombre.
 - «Sin distracciones» (`enfoque` en la URL) cubre toda la ventana con la tabla: oculta barra lateral, encabezado, filtros y leyenda, deja la navegación de semanas y ofrece «Pantalla completa» del navegador. Esc o «Salir» vuelven a la vista normal; los filtros activos se mantienen.
-- La semana (`semana`) y los filtros (`fin_de_semana`, `sin_pausados`, `vencidos`, `sin_trabajo`, `q`) van en la URL. La página se refresca con `wire:poll.visible` cada 45 segundos.
-- Notas, prioridad, pausa y orden de filas son compartidos (ver `docs/permisos.md`). Ocultar un Proyecto es personal. Las subfilas son las Tareas raíz abiertas y se pliegan en el navegador (`$persist`).
-- Una celda vacía (o el «+») abre una nota; Enter la guarda. «Ya hecho» la crea cerrada. Clic en una nota: marcar hecha, editar, vincular una Tarea del Proyecto o eliminar.
+- La semana (`semana`) y los filtros (`fin_de_semana`, `sin_pausados`, `vencidos`, `sin_tareas`, `q`) van en la URL. La página se refresca con `wire:poll.visible` cada 60 segundos.
+- Cada celda lista las Tareas y subtareas (abiertas y cerradas) cuyas fechas cubren ese día: una Tarea de lunes a miércoles aparece en los tres días; con una sola fecha, solo ese día; sin fechas no aparece. Borde izquierdo con el color del estado, punto con el color de la prioridad, «‹ ›» si sigue otro día, cerrada atenuada y vencida marcada. Se traen con una consulta acotada a la semana (`Task::coveringDays`, índice `tasks_calendar_index`).
+- Prioridad, pausa y orden de filas son compartidos (ver `docs/permisos.md`). Ocultar un Proyecto es personal. El punto en una celda pasada o de hoy indica que no hay Tareas abiertas ese día; «Sin tareas hoy» filtra esos Proyectos.
+- Una celda vacía (o el «+») abre el modal de nueva Tarea con ese día como inicio y término; clic en una Tarea la abre en el mismo modal para editarla, completarla o enviarla a la papelera. El modal es un componente aparte (`App\Livewire\Board\TaskModal`, con `TaskForm` y `tasks.partials.fields`) para que abrirlo no vuelva a dibujar la tabla; al guardar avisa con `board-tasks-changed`.
 
 ### Tareas de todos los proyectos
 

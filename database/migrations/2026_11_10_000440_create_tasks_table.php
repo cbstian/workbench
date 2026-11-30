@@ -14,6 +14,10 @@ return new class extends Migration
      * keys keep the status, priority, parent, labels and assignees inside the
      * task's project; assignees must be on the project team, which never holds
      * client users (RN-18). History rows are append-only (RN-08).
+     *
+     * Comments have one-level threads, mentions and two conversations: the
+     * team's internal thread and the one with the client (RN-10, P-04). A
+     * reply answers a root comment of the same task and keeps its thread.
      */
     public function up(): void
     {
@@ -90,6 +94,8 @@ return new class extends Migration
             $table->uuid('uuid')->unique()->default(DB::raw('uuidv7()'));
             $table->unsignedBigInteger('workspace_id');
             $table->unsignedBigInteger('task_id');
+            $table->foreignId('parent_id')->nullable()->constrained('task_comments')->restrictOnDelete();
+            $table->text('thread')->default('internal');
             $table->foreignId('user_id')->constrained()->restrictOnDelete();
             $table->text('body');
             $table->timestampTz('edited_at')->nullable();
@@ -99,6 +105,22 @@ return new class extends Migration
 
             $table->foreign(['task_id', 'workspace_id'])
                 ->references(['id', 'workspace_id'])->on('tasks');
+        });
+
+        Schema::create('task_comment_mentions', function (Blueprint $table) {
+            $table->foreignId('task_comment_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+
+            $table->primary(['task_comment_id', 'user_id']);
+        });
+
+        Schema::create('task_followers', function (Blueprint $table) {
+            $table->foreignId('task_id')->constrained()->cascadeOnDelete();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->boolean('is_following')->default(true);
+            $table->timestampsTz();
+
+            $table->primary(['task_id', 'user_id']);
         });
 
         Schema::create('task_attachments', function (Blueprint $table) {
@@ -145,16 +167,22 @@ return new class extends Migration
         DB::statement('alter table tasks add constraint tasks_ends_on_after_starts_on check (starts_on is null or ends_on is null or ends_on >= starts_on)');
         DB::statement('alter table tasks add constraint tasks_parent_is_not_self check (parent_id is null or parent_id <> id)');
         DB::statement('alter table task_attachments add constraint task_attachments_size_bytes_positive check (size_bytes >= 0)');
+        DB::statement('alter table task_comments add constraint task_comments_parent_is_not_self check (parent_id is null or parent_id <> id)');
+        DB::statement("alter table task_comments add constraint task_comments_thread_valid check (thread in ('internal', 'client'))");
 
         DB::statement('create index tasks_kanban_index on tasks (project_id, status_id, position) where deleted_at is null and parent_id is null');
         DB::statement('create index tasks_list_index on tasks (project_id, position, id) where deleted_at is null');
         DB::statement('create index tasks_subtasks_index on tasks (parent_id, position) where deleted_at is null and parent_id is not null');
-        DB::statement("create index tasks_calendar_index on tasks using gist (project_id, daterange(starts_on, ends_on, '[]')) where deleted_at is null and (starts_on is not null or ends_on is not null)");
+        DB::statement("create index tasks_calendar_index on tasks using gist (project_id, daterange(coalesce(starts_on, ends_on), coalesce(ends_on, starts_on), '[]')) where deleted_at is null and (starts_on is not null or ends_on is not null)");
         DB::statement('create index tasks_search_vector_index on tasks using gin (search_vector)');
         DB::statement('create index tasks_name_trgm_index on tasks using gin (name gin_trgm_ops) where deleted_at is null');
         DB::statement('create index tasks_trash_index on tasks (workspace_id, deleted_at) where deleted_at is not null');
         DB::statement('create index task_comments_task_id_created_at_index on task_comments (task_id, created_at) where deleted_at is null');
         DB::statement('create index task_comments_trash_index on task_comments (workspace_id, deleted_at) where deleted_at is not null');
+        DB::statement('create index task_comments_parent_id_created_at_index on task_comments (parent_id, created_at) where deleted_at is null and parent_id is not null');
+        DB::statement('create index task_comments_task_id_thread_index on task_comments (task_id, thread) where deleted_at is null');
+        DB::statement('create index task_comment_mentions_user_id_index on task_comment_mentions (user_id)');
+        DB::statement('create index task_followers_user_id_index on task_followers (user_id)');
         DB::statement('create index task_attachments_task_id_index on task_attachments (task_id) where deleted_at is null');
         DB::statement('create index task_attachments_trash_index on task_attachments (workspace_id, deleted_at) where deleted_at is not null');
         DB::statement('create index task_activities_task_id_created_at_index on task_activities (task_id, created_at desc)');
@@ -235,6 +263,51 @@ return new class extends Migration
             before update or delete on task_activities
             for each row
             execute function forbid_mutation();
+
+            create or replace function task_comments_enforce_single_level_thread()
+            returns trigger
+            language plpgsql
+            as $$
+            begin
+                if new.parent_id is null then
+                    return new;
+                end if;
+
+                if not exists (
+                    select 1 from task_comments p
+                    where p.id = new.parent_id and p.parent_id is null and p.task_id = new.task_id
+                ) then
+                    raise exception 'A reply must answer a root comment of the same task'
+                        using errcode = 'check_violation';
+                end if;
+
+                return new;
+            end;
+            $$;
+
+            create trigger task_comments_enforce_single_level_thread
+            before insert or update of parent_id, task_id on task_comments
+            for each row execute function task_comments_enforce_single_level_thread();
+
+            create or replace function task_comments_reply_keeps_thread()
+            returns trigger
+            language plpgsql
+            as $$
+            begin
+                if new.parent_id is not null and not exists (
+                    select 1 from task_comments p where p.id = new.parent_id and p.thread = new.thread
+                ) then
+                    raise exception 'A reply must stay in the thread of its root comment'
+                        using errcode = 'check_violation';
+                end if;
+
+                return new;
+            end;
+            $$;
+
+            create trigger task_comments_reply_keeps_thread
+            before insert or update of parent_id, thread on task_comments
+            for each row execute function task_comments_reply_keeps_thread();
             SQL);
     }
 
@@ -245,11 +318,15 @@ return new class extends Migration
     {
         Schema::dropIfExists('task_activities');
         Schema::dropIfExists('task_attachments');
+        Schema::dropIfExists('task_followers');
+        Schema::dropIfExists('task_comment_mentions');
         Schema::dropIfExists('task_comments');
         Schema::dropIfExists('task_task_label');
         Schema::dropIfExists('task_user');
         Schema::dropIfExists('tasks');
 
+        DB::statement('drop function if exists task_comments_reply_keeps_thread()');
+        DB::statement('drop function if exists task_comments_enforce_single_level_thread()');
         DB::statement('drop function if exists tasks_apply_workflow()');
         DB::statement('drop function if exists tasks_enforce_single_level_subtask()');
     }

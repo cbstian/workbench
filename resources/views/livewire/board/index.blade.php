@@ -1,7 +1,7 @@
-<x-ui.page wire:poll.visible.45s>
+<x-ui.page wire:poll.visible.60s>
     @unless ($focus)
     <x-ui.page-header title="Pizarra" icon="📋"
-                      :description="'Semana del '.$this->weekLabel.'. Notas compartidas de lo que hay que hacer cada día.'">
+                      :description="'Semana del '.$this->weekLabel.'. Las tareas con fecha de cada proyecto, día por día.'">
         <x-slot:actions>
             <x-button icon="chevron-left" text="Anterior" sm flat wire:click="previousWeek" />
             <x-button text="Hoy" sm flat wire:click="currentWeek" />
@@ -17,7 +17,7 @@
         <x-toggle wire:model.live="weekend" label="Fin de semana" />
         <x-button wire:click="$toggle('hidePaused')" text="Ocultar pausados" sm :color="$hidePaused ? 'primary' : 'secondary'" :flat="! $hidePaused" />
         <x-button wire:click="$toggle('onlyOverdue')" text="Solo vencidos" sm :color="$onlyOverdue ? 'primary' : 'secondary'" :flat="! $onlyOverdue" />
-        <x-button wire:click="$toggle('idleToday')" text="No trabajados hoy" sm :color="$idleToday ? 'primary' : 'secondary'" :flat="! $idleToday" />
+        <x-button wire:click="$toggle('idleToday')" text="Sin tareas hoy" sm :color="$idleToday ? 'primary' : 'secondary'" :flat="! $idleToday" />
         @if ($this->hiddenProjects->isNotEmpty())
             <x-button wire:click="$toggle('showHidden')" text="Ocultos ({{ $this->hiddenProjects->count() }})" sm flat />
         @endif
@@ -35,11 +35,13 @@
     @endif
 
     <ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-        <li class="flex items-center gap-1.5"><span class="size-2 rounded-sm border border-line bg-surface"></span> Planificada</li>
-        <li class="flex items-center gap-1.5"><x-icon icon="check" class="size-3 text-priority-medium" /> Hecha</li>
+        <li class="flex items-center gap-1.5"><span class="h-3 w-1 rounded-sm bg-ink-subtle"></span> Color del estado</li>
+        <li class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-ink-subtle"></span> Color de la prioridad</li>
+        <li class="flex items-center gap-1.5"><span class="text-ink-subtle">‹ ›</span> Sigue otro día</li>
+        <li class="flex items-center gap-1.5"><x-icon icon="check" class="size-3 text-ink-subtle" /> Cerrada</li>
         <li class="flex items-center gap-1.5"><span class="size-2 rounded-sm border border-overdue bg-surface"></span> Vencida</li>
         <li class="flex items-center gap-1.5"><x-icon icon="pause" class="size-3 text-ink-subtle" /> En pausa (fila atenuada)</li>
-        <li class="flex items-center gap-1.5"><span class="size-1 rounded-full bg-ink-subtle"></span> Sin trabajo</li>
+        <li class="flex items-center gap-1.5"><span class="size-1 rounded-full bg-ink-subtle"></span> Sin tareas abiertas</li>
     </ul>
     @endunless
 
@@ -48,7 +50,7 @@
                  init() { document.documentElement.style.overflow = 'hidden' },
                  destroy() { document.documentElement.style.overflow = '' },
              }"
-             x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, select')) { $wire.set('focus', false) }"
+             x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, select, #board-task-modal')) { $wire.set('focus', false) }"
              role="dialog" aria-modal="true" aria-label="Pizarra sin distracciones"
          @endif
          @class(['fixed inset-0 z-50 flex flex-col bg-canvas' => $focus])>
@@ -80,7 +82,7 @@
                  'max-h-[calc(100dvh-16rem)] rounded-lg border border-line' => ! $focus,
                  'min-h-0 flex-1 border-t border-line' => $focus,
              ])>
-            <table @if ($this->canReorder) wire:sort="reorderProjects" @endif class="w-full table-fixed border-separate border-spacing-0 text-[11px]">
+            <table x-data @if ($this->canReorder) wire:sort="reorderProjects" @endif class="w-full table-fixed border-separate border-spacing-0 text-[11px]">
                 <thead>
                     <tr>
                         <th class="sticky top-0 left-0 z-30 w-56 border-b border-r border-line bg-canvas px-2 py-1.5 text-left font-medium text-ink-muted">
@@ -106,8 +108,7 @@
                     @php($project = $row['project'])
                     <tbody wire:key="board-project-{{ $project->id }}"
                            @if ($this->canReorder) wire:sort:item="{{ $project->id }}" @endif
-                           x-data="{ open: $persist(false).as('wb-board-{{ $project->uuid }}') }"
-                           data-project="{{ $project->name }}" data-project-overdue="{{ $project->isOverdue() ? '1' : '0' }}" data-open-overdue="{{ $row['openTasks'] }}" data-paused="{{ $project->isPaused() ? '1' : '0' }}"
+                           data-project="{{ $project->name }}" data-project-overdue="{{ $project->isOverdue() ? '1' : '0' }}" data-open-overdue="{{ $row['openOverdue'] }}" data-paused="{{ $project->isPaused() ? '1' : '0' }}"
                            class="group">
                         <tr>
                             <th class="sticky left-0 z-10 w-56 border-b border-r border-line bg-canvas py-1.5 pr-2 pl-3.5 text-left align-top font-normal">
@@ -176,24 +177,11 @@
                                         @if ($project->isOverdue())
                                             <span class="rounded bg-surface px-1 font-medium text-overdue">Vencido</span>
                                         @endif
-                                        @if ($row['overdueEntries'] > 0)
-                                            <span class="text-overdue" title="Notas planificadas de días anteriores">{{ $row['overdueEntries'] }} {{ $row['overdueEntries'] === 1 ? 'nota' : 'notas' }}</span>
-                                        @endif
                                     </div>
 
                                     <div class="mt-0.5 flex items-center gap-2 text-[10px] text-ink-subtle">
-                                        @if ($row['tasks'] !== [])
-                                            <button type="button" @click="open = !open" :aria-expanded="open"
-                                                    class="-ml-0.5 inline-flex items-center gap-0.5 rounded text-ink-muted hover:text-ink">
-                                                <span class="inline-flex transition-transform" :class="open && 'rotate-90'">
-                                                    <x-icon icon="chevron-right" class="size-3" />
-                                                </span>
-                                                {{ count($row['tasks']) }} {{ count($row['tasks']) === 1 ? 'tarea' : 'tareas' }}
-                                                <span class="sr-only">de {{ $project->name }}</span>
-                                            </button>
-                                        @endif
-                                        @if ($row['openTasks'] > 0)
-                                            <span class="text-overdue" title="Tareas abiertas con término vencido">{{ $row['openTasks'] }} {{ $row['openTasks'] === 1 ? 'vencida' : 'vencidas' }}</span>
+                                        @if ($row['openOverdue'] > 0)
+                                            <span class="text-overdue" title="Tareas abiertas con término vencido">{{ $row['openOverdue'] }} {{ $row['openOverdue'] === 1 ? 'tarea vencida' : 'tareas vencidas' }}</span>
                                         @endif
                                         <span class="ml-auto flex gap-2">
                                             @if ($this->canReorder)
@@ -206,46 +194,23 @@
                                     </div>
                                 </div>
                             </th>
-                            @foreach ($this->days as $day)
-                                @php($cell = $row['cells'][$day->toDateString()])
+                            @php($canCreate = isset($this->creatableProjectIds[$project->id]))
+                            @foreach ($row['cells'] as $date => $cell)
                                 @include('livewire.board.partials.cell', [
                                     'project' => $project,
-                                    'date' => $day->toDateString(),
-                                    'entries' => $cell['entries'],
+                                    'date' => $date,
+                                    'tasks' => $cell['tasks'],
                                     'idle' => $cell['idle'],
-                                    'taskUuid' => '',
-                                    'choices' => $row['choices'],
-                                    'onProjectRow' => true,
+                                    'canCreate' => $canCreate,
                                 ])
                             @endforeach
                         </tr>
-                        @foreach ($row['tasks'] as $taskRow)
-                            <tr wire:key="board-task-{{ $taskRow['task']->id }}" x-show="open" x-cloak class="bg-surface-muted">
-                                <th class="sticky left-0 z-10 border-b border-r border-line bg-surface-muted py-1 pr-2 pl-7 text-left align-top font-normal">
-                                    <span title="{{ $taskRow['task']->name }}" @class(['line-clamp-2 text-[11px] leading-snug text-ink', 'text-overdue' => $taskRow['overdue']])>
-                                        {{ $taskRow['task']->name }}
-                                    </span>
-                                    @if ($taskRow['overdue'])
-                                        <span class="text-[10px] text-overdue">Tarea vencida</span>
-                                    @endif
-                                </th>
-                                @foreach ($this->days as $day)
-                                    @include('livewire.board.partials.cell', [
-                                        'project' => $project,
-                                        'date' => $day->toDateString(),
-                                        'entries' => $taskRow['cells'][$day->toDateString()],
-                                        'idle' => false,
-                                        'taskUuid' => $taskRow['task']->uuid,
-                                        'choices' => $row['choices'],
-                                        'onProjectRow' => false,
-                                    ])
-                                @endforeach
-                            </tr>
-                        @endforeach
                     </tbody>
                 @endforeach
             </table>
         </div>
     @endif
     </div>
+
+    <livewire:board.task-modal wire:key="board-task-modal" />
 </x-ui.page>
