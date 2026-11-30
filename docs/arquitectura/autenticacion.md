@@ -60,6 +60,6 @@ Los administradores conectan clientes MCP (Claude, ChatGPT, Cursor…) al servid
 
 **Ajustes → Conexiones MCP** muestra la URL del servidor y las conexiones del usuario, con un botón para revocarlas (revoca los tokens y borra la conexión).
 
-**Llaves de Passport:** en local `php artisan passport:keys` las crea en `storage/oauth-*.key` (ignoradas por git). En producción se definen `PASSPORT_PRIVATE_KEY` y `PASSPORT_PUBLIC_KEY` en el entorno (o se corre `passport:keys` una vez en el servidor). `passport:purge` corre a diario a las 04:00 (`routes/console.php`).
+**Llaves, `APP_URL`, esquemas de escritorio (`config/mcp.php`) y comandos de despliegue:** `README.md`, sección Servidor MCP. `passport:purge` corre a diario a las 04:00 (`routes/console.php`).
 
 **Probar en local:** `php artisan mcp:inspector mcp` o un conector personalizado en el cliente MCP con la URL `{APP_URL}/mcp`.
