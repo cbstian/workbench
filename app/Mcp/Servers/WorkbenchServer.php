@@ -17,6 +17,7 @@ use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\ListWikiPagesTool;
 use App\Mcp\Tools\UpdateProjectTool;
 use App\Mcp\Tools\UpdateTaskTool;
+use App\Mcp\Tools\UpdateWikiPageTool;
 use Laravel\Mcp\Server;
 use Laravel\Mcp\Server\Attributes\Instructions;
 use Laravel\Mcp\Server\Attributes\Name;
@@ -27,14 +28,15 @@ use Laravel\Mcp\Server\Attributes\Version;
  * Projects, their workflow and their tasks, plus wiki pages.
  */
 #[Name('Workbench')]
-#[Version('1.1.0')]
+#[Version('1.2.0')]
 #[Instructions(<<<'MD'
     Servidor MCP de Workbench. Esta conexión trabaja sobre un único espacio de trabajo, elegido al autorizarla; para otro espacio se crea otra conexión. Ninguna herramienta recibe el espacio: ya está fijado.
 
     - Empieza con list-projects: entrega los proyectos a los que tienes acceso con sus estados, prioridades de tarea, etiquetas, prioridad del proyecto e integrantes.
     - Proyectos, tareas y páginas se identifican por UUID. Estados, prioridades de tarea y etiquetas se indican por nombre; la prioridad del proyecto por none, low, medium, high o urgent (o su nombre en español); responsables e integrantes por email; clientes por nombre.
     - Solo el Super admin crea proyectos (create-project) y agrega integrantes al equipo (add-project-member). Un admin del equipo edita los datos del proyecto (update-project) y crea etiquetas (create-label) y estados (create-project-status).
-    - Puedes gestionar tareas y subtareas (un nivel), comentarlas y enviarlas a la papelera, y leer o crear páginas de wiki. Las tareas solo se asignan a integrantes del equipo.
+    - Puedes gestionar tareas y subtareas (un nivel), comentarlas y enviarlas a la papelera, y leer, crear o editar páginas de wiki (update-wiki-page). Las tareas solo se asignan a integrantes del equipo.
+    - Visibilidad para el cliente: una página de proyecto se muestra con is_visible_to_client (el cliente del proyecto la ve solo si sus páginas padre también son visibles y el proyecto es visible para el cliente); una página de la wiki del espacio se comparte con clientes por nombre (shared_with_clients), y cada uno la ve solo si las páginas padre también están compartidas con él. Revisa effectively_visible y visibility_warnings en la respuesta.
     - Las fechas van en formato AAAA-MM-DD. Las descripciones y páginas usan Markdown.
     MD)]
 class WorkbenchServer extends Server
@@ -55,5 +57,6 @@ class WorkbenchServer extends Server
         ListWikiPagesTool::class,
         GetWikiPageTool::class,
         CreateWikiPageTool::class,
+        UpdateWikiPageTool::class,
     ];
 }

@@ -39,7 +39,7 @@ trait ResolvesWiki
         $pages = Page::query()
             ->inWiki($this->workspace(), $project)
             ->orderBy('position')
-            ->get(['id', 'uuid', 'parent_id', 'title', 'icon', 'position', 'updated_at'])
+            ->get(['id', 'uuid', 'parent_id', 'title', 'icon', 'position', 'is_visible_to_client', 'updated_at'])
             ->keyBy('id');
 
         $active = collect();

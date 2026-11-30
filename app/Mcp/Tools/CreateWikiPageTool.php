@@ -9,10 +9,10 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Crea una página de wiki con contenido en Markdown, en la wiki de un proyecto o en la del espacio de trabajo (solo Super admin). Con parent_page se crea como subpágina.')]
+#[Description('Crea una página de wiki con contenido en Markdown, en la wiki de un proyecto o en la del espacio de trabajo (solo Super admin). Con parent_page se crea como subpágina. Nace oculta para los clientes salvo que indiques is_visible_to_client (página de proyecto) o shared_with_clients (wiki del espacio); la respuesta avisa si una página padre impide que el cliente la vea.')]
 class CreateWikiPageTool extends WorkbenchTool
 {
-    use ResolvesWiki;
+    use HandlesPageVisibility, ResolvesWiki;
 
     public function handle(Request $request, CreatePage $createPage): Response
     {
@@ -22,7 +22,9 @@ class CreateWikiPageTool extends WorkbenchTool
             'title' => ['required', 'string', 'max:255'],
             'icon' => ['nullable', 'string', 'max:32'],
             'body' => ['nullable', 'string', 'max:200000'],
+            ...$this->visibilityRules(),
         ], attributes: [
+            ...$this->visibilityAttributes(),
             'project' => 'proyecto',
             'parent_page' => 'página padre',
             'title' => 'título',
@@ -41,6 +43,8 @@ class CreateWikiPageTool extends WorkbenchTool
             }
         }
 
+        [$isVisible, $clientIds] = $this->requestedVisibility($request, $validated, $project, false);
+
         $page = $createPage->handle(
             $this->workspace(),
             $project,
@@ -49,13 +53,16 @@ class CreateWikiPageTool extends WorkbenchTool
                 'title' => trim($validated['title']),
                 'icon' => filled($validated['icon'] ?? null) ? $validated['icon'] : null,
                 'body' => filled($validated['body'] ?? null) ? $validated['body'] : null,
+                'is_visible_to_client' => $isVisible,
             ],
             $parent,
+            $clientIds ?? [],
         );
 
         return Response::json([
             'uuid' => $page->uuid,
             'title' => $page->title,
+            ...$this->visibilitySummary($page),
             'url' => route('pages.show', $page),
         ]);
     }
@@ -71,6 +78,7 @@ class CreateWikiPageTool extends WorkbenchTool
             'title' => $schema->string()->description('Título de la página.')->required(),
             'icon' => $schema->string()->description('Emoji opcional.'),
             'body' => $schema->string()->description('Contenido en Markdown.'),
+            ...$this->visibilitySchema($schema),
         ];
     }
 }
