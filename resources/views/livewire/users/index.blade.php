@@ -138,8 +138,10 @@
                 @if ($this->addableUserOptions === [])
                     <x-ui.empty-state icon="users" title="No hay usuarios disponibles" description="Todos los usuarios de tu cuenta ya están en este espacio." />
                 @else
-                    <x-select.styled label="Usuario *" wire:model="form.existing_user_id" :options="$this->addableUserOptions"
-                                     select="label:label|value:value|description:description" searchable />
+                    <div wire:key="user-form-existing-user">
+                        <x-select.styled label="Usuario *" wire:model="form.existing_user_id" :options="$this->addableUserOptions"
+                                         select="label:label|value:value|description:description" searchable />
+                    </div>
                 @endif
             @else
                 <x-input label="Nombre *" wire:model="form.name" autocomplete="off" />
@@ -151,22 +153,31 @@
             @endif
 
             @if ($this->isOwner)
-                <x-select.styled label="Rol *" wire:model.live="form.role" :options="\App\Enums\WorkspaceRole::options()"
-                                 select="label:label|value:value|description:description" required />
+                <div wire:key="user-form-role">
+                    <x-select.styled label="Rol *" wire:model.live="form.role" :options="\App\Enums\WorkspaceRole::options()"
+                                     select="label:label|value:value|description:description" required />
+                </div>
             @else
                 <div class="rounded-md border border-line bg-hover px-3 py-2 text-sm text-ink-muted">
                     Se crea como <span class="font-medium text-ink">miembro</span>: ve todas las tareas de los proyectos que elijas y edita solo las que tenga asignadas.
                 </div>
             @endif
 
+            {{-- The TallStackUI select keeps its Alpine state (wire:ignore.self), so each
+                 field needs its own wire:key: without it, switching the role morphs the
+                 projects select into the clients one and the choice lands in project_ids. --}}
             @if ($form->isClientRole())
-                <x-select.styled label="Clientes *" wire:model="form.client_ids" :options="$this->clientOptions"
-                                 multiple searchable
-                                 hint="Un usuario cliente puede pertenecer a más de un cliente. Por ahora entra sin ver nada." />
+                <div wire:key="user-form-clients">
+                    <x-select.styled label="Clientes *" wire:model="form.client_ids" :options="$this->clientOptions"
+                                     multiple searchable
+                                     hint="Un usuario cliente puede pertenecer a más de un cliente. Por ahora entra sin ver nada." />
+                </div>
             @else
-                <x-select.styled :label="$this->isOwner ? 'Proyectos' : 'Proyectos *'" wire:model="form.project_ids" :options="$this->projectOptions"
-                                 multiple searchable
-                                 :hint="$this->isOwner ? 'Admins y miembros ven solo los proyectos a los que están asignados.' : 'Solo puedes darle acceso a tus proyectos.'" />
+                <div wire:key="user-form-projects">
+                    <x-select.styled :label="$this->isOwner ? 'Proyectos' : 'Proyectos *'" wire:model="form.project_ids" :options="$this->projectOptions"
+                                     multiple searchable
+                                     :hint="$this->isOwner ? 'Admins y miembros ven solo los proyectos a los que están asignados.' : 'Solo puedes darle acceso a tus proyectos.'" />
+                </div>
             @endif
         </form>
 
