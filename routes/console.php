@@ -14,3 +14,8 @@ Artisan::command('inspire', function () {
 Schedule::command('backup:clean')->dailyAt('01:00')->withoutOverlapping()->onOneServer();
 Schedule::command('backup:run')->dailyAt('01:30')->withoutOverlapping()->onOneServer();
 Schedule::command('backup:monitor')->dailyAt('03:30')->onOneServer();
+
+/*
+ * OAuth de los clientes MCP (Passport): limpia tokens y códigos vencidos o revocados.
+ */
+Schedule::command('passport:purge')->dailyAt('04:00')->onOneServer();

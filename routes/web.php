@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ImpersonationController;
+use App\Http\Controllers\Mcp\ApproveMcpAuthorization;
 use App\Http\Controllers\OpenNotificationController;
 use App\Http\Controllers\PageFileController;
 use App\Http\Controllers\TaskAttachmentController;
@@ -38,6 +39,8 @@ Route::view('/', 'landing')->name('home');
 
 Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void {
     Route::livewire('/dashboard', Dashboard::class)->name('dashboard');
+
+    Route::post('/oauth/authorize/workspace', ApproveMcpAuthorization::class)->name('mcp.authorize.approve');
     Route::livewire('/settings', Settings\Profile::class)->name('settings.profile');
     Route::livewire('/bandeja', Notifications\Index::class)->name('notifications.index');
     Route::get('/bandeja/{notification}', OpenNotificationController::class)->whereUuid('notification')->name('notifications.open');

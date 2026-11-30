@@ -47,3 +47,19 @@ Las rutas del panel usan el middleware `auth`; un visitante sin sesión es redir
 - Contraseña: `password`
 
 Solo para desarrollo local. La creación de usuarios por consola (comando artisan, F-01) llega con la etapa E1.
+
+## Servidor MCP (OAuth con Laravel Passport)
+
+Los administradores conectan clientes MCP (Claude, ChatGPT, Cursor…) al servidor `POST /mcp` (`laravel/mcp`, registrado en `routes/ai.php`). La autenticación es OAuth 2.1 con Passport; el resto del panel sigue con sesión de Fortify.
+
+**Quién puede conectar:** el Super admin y quien tenga rol Admin en el espacio (`App\Support\McpAccess`). Miembros y usuarios cliente no. Una vez conectados, las herramientas aplican las mismas políticas que la web: el Admin solo alcanza los proyectos de cuyo equipo forma parte y la wiki del espacio es solo del Super admin. El MCP gestiona tareas (crear, editar, subtareas, comentar, papelera) y lee o crea páginas de wiki; no crea ni edita proyectos.
+
+**Conexión por espacio de trabajo:** cada cliente MCP se registra solo (`POST /oauth/register`, limitado a 10 por minuto) y obtiene su propio cliente OAuth. En la pantalla de consentimiento (`resources/views/auth/mcp-authorize.blade.php`) el usuario elige un espacio; `App\Http\Controllers\Mcp\ApproveMcpAuthorization` guarda la conexión en `mcp_connections` (usuario + cliente OAuth → espacio) y deja que Passport emita el código. Para trabajar en otro espacio se agrega otra conexión en el cliente MCP.
+
+**En cada petición** `App\Http\Middleware\EnsureMcpConnection` (después de `auth:api`) busca la conexión del token y fija el espacio en `App\Mcp\McpContext` (el MCP no usa la sesión ni `CurrentWorkspace`). Si no hay conexión o el usuario perdió el acceso (desactivado, ya no es admin, espacio en la papelera) responde 403 y revoca los tokens, para que el próximo intento vuelva a pedir consentimiento.
+
+**Ajustes → Conexiones MCP** muestra la URL del servidor y las conexiones del usuario, con un botón para revocarlas (revoca los tokens y borra la conexión).
+
+**Llaves de Passport:** en local `php artisan passport:keys` las crea en `storage/oauth-*.key` (ignoradas por git). En producción se definen `PASSPORT_PRIVATE_KEY` y `PASSPORT_PUBLIC_KEY` en el entorno (o se corre `passport:keys` una vez en el servidor). `passport:purge` corre a diario a las 04:00 (`routes/console.php`).
+
+**Probar en local:** `php artisan mcp:inspector mcp` o un conector personalizado en el cliente MCP con la URL `{APP_URL}/mcp`.

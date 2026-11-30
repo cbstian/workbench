@@ -55,5 +55,32 @@
                 </p>
             </div>
         </x-ui.form-section>
+
+        @if ($this->canUseMcp)
+            <x-ui.form-section title="Conexiones MCP" description="Conecta un cliente MCP (Claude, ChatGPT, Cursor…) para gestionar tareas y páginas de wiki. Cada conexión trabaja sobre un espacio de trabajo, que eliges al autorizarla; para otro espacio crea otra conexión.">
+                <div class="space-y-6">
+                    <x-clipboard label="URL del servidor MCP" :text="url('/mcp')" hint="Agrégala como conector personalizado en tu cliente MCP e inicia sesión cuando te lo pida." />
+
+                    @if ($this->mcpConnections->isEmpty())
+                        <p class="text-sm text-ink-muted">Aún no has conectado ningún cliente MCP.</p>
+                    @else
+                        <ul class="divide-y divide-line rounded-lg border border-line">
+                            @foreach ($this->mcpConnections as $connection)
+                                <li class="flex items-center justify-between gap-4 px-4 py-3" wire:key="mcp-connection-{{ $connection->id }}">
+                                    <div class="min-w-0">
+                                        <p class="truncate text-sm font-medium text-ink">{{ $connection->client?->name ?? 'Cliente MCP' }}</p>
+                                        <p class="truncate text-xs text-ink-muted">
+                                            {{ $connection->workspace?->name }} ·
+                                            {{ $connection->last_used_at ? 'Usada '.$connection->last_used_at->diffForHumans() : 'Sin uso aún' }}
+                                        </p>
+                                    </div>
+                                    <x-button text="Revocar" sm flat color="red" wire:click="confirmRevokeMcpConnection({{ $connection->id }})" />
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
+                </div>
+            </x-ui.form-section>
+        @endif
     </div>
 </x-ui.page>

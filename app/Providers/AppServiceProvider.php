@@ -6,8 +6,10 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\User;
 use App\Support\ClientPortal;
 use App\Support\CurrentWorkspace;
+use App\Support\McpAccess;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Passport\Passport;
 use Livewire\Livewire;
 
 class AppServiceProvider extends ServiceProvider
@@ -28,6 +30,11 @@ class AppServiceProvider extends ServiceProvider
         $this->defineNavigationAbilities();
 
         Livewire::addPersistentMiddleware([EnsureUserIsActive::class]);
+
+        Passport::authorizationView(fn (array $parameters) => view('auth.mcp-authorize', [
+            ...$parameters,
+            'workspaces' => app(McpAccess::class)->eligibleWorkspaces($parameters['user']),
+        ]));
     }
 
     /**
