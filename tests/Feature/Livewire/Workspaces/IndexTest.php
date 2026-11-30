@@ -104,12 +104,10 @@ it('lets an invited user see only the workspaces they were invited to (RN-03)', 
         ->assertDontSeeText('No invitado');
 });
 
-it('hides the workspace picker from a client user and refuses switching', function () {
+it('hides the workspace picker from a client user with a single workspace', function () {
     [, $workspace] = superAdminWithWorkspace();
     $other = Workspace::factory()->create(['name' => 'Otro espacio']);
     $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create();
-    User::factory()->memberOf($other)->create();
-    $clientUser->workspaces()->attach($other, ['role' => WorkspaceRole::Member->value]);
     session([CurrentWorkspace::SESSION_KEY => $workspace->id]);
 
     Livewire::actingAs($clientUser)
@@ -120,4 +118,21 @@ it('hides the workspace picker from a client user and refuses switching', functi
         ->assertForbidden();
 
     expect(session(CurrentWorkspace::SESSION_KEY))->toBe($workspace->id);
+});
+
+it('lets a client user with several workspaces switch between them', function () {
+    [, $workspace] = superAdminWithWorkspace();
+    $other = Workspace::factory()->create(['name' => 'Otro espacio']);
+    $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create();
+    $clientUser->workspaces()->attach($other, ['role' => WorkspaceRole::Client->value]);
+    session([CurrentWorkspace::SESSION_KEY => $workspace->id]);
+
+    Livewire::actingAs($clientUser)
+        ->test(WorkspaceSwitcher::class)
+        ->assertSee('Cambiar espacio de trabajo')
+        ->assertSeeText('Otro espacio')
+        ->call('switchTo', $other->uuid)
+        ->assertRedirect(route('dashboard'));
+
+    expect(session(CurrentWorkspace::SESSION_KEY))->toBe($other->id);
 });

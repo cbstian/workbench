@@ -4,6 +4,7 @@ namespace App\Livewire\Portal;
 
 use App\Enums\CommentThread;
 use App\Enums\TaskActivityEvent;
+use App\Livewire\Concerns\LeavesWhenAccessIsLost;
 use App\Models\Task;
 use App\Models\TaskActivity;
 use Illuminate\Contracts\View\View;
@@ -20,6 +21,8 @@ use Livewire\Component;
  */
 class TaskPanel extends Component
 {
+    use LeavesWhenAccessIsLost;
+
     /**
      * History events the client never sees: attachments are not shown in
      * the portal.
@@ -79,6 +82,11 @@ class TaskPanel extends Component
     public function refreshActivities(): void
     {
         unset($this->activities);
+    }
+
+    protected function stillHasAccess(): bool
+    {
+        return auth()->user()->can('viewInPortal', $this->task);
     }
 
     public function render(): View

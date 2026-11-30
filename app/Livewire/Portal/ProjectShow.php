@@ -5,6 +5,7 @@ namespace App\Livewire\Portal;
 use App\Enums\CommentThread;
 use App\Enums\StatusCategory;
 use App\Enums\TaskView;
+use App\Livewire\Concerns\LeavesWhenAccessIsLost;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\ProjectStatus;
@@ -28,6 +29,8 @@ use Livewire\Component;
  */
 class ProjectShow extends Component
 {
+    use LeavesWhenAccessIsLost;
+
     /**
      * Tab showing the project's documentation instead of a task view.
      */
@@ -185,7 +188,7 @@ class ProjectShow extends Component
     #[Computed]
     public function pages(): Collection
     {
-        return app(ClientPortal::class)->visiblePages($this->project->workspace, $this->project);
+        return app(ClientPortal::class)->visiblePages($this->project->workspace, $this->project, auth()->user());
     }
 
     #[Computed]
@@ -262,6 +265,11 @@ class ProjectShow extends Component
     public function updatedSearch(): void
     {
         unset($this->tasks, $this->columns, $this->listTasks, $this->calendarWeeks, $this->undatedCount);
+    }
+
+    protected function stillHasAccess(): bool
+    {
+        return auth()->user()->can('viewInPortal', $this->project);
     }
 
     public function render(): View

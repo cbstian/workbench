@@ -85,13 +85,15 @@ Las reglas viven en un solo lugar, `App\Support\ClientPortal`; las Policies y el
 | Entrar al portal (`/portal`) | Rol `client` en el Workspace, `portal.view` y al menos un Cliente ahí | Habilidad `view-portal`; `view-dashboard` es su negación (Inicio redirige al portal) |
 | Proyectos | De sus Clientes y con `is_visible_to_client` (`Project::scopeVisibleToClient`) | `ProjectPolicy::viewInPortal` |
 | Tareas | Todas las Tareas y subtareas de esos Proyectos, solo lectura (P-06). No ve adjuntos ni sus eventos en el historial | `TaskPolicy::viewInPortal` |
-| Páginas | Marcadas visibles con todas sus Páginas padre visibles, de esos Proyectos o de la wiki del Workspace (la ven todos los clientes del Workspace, P-14). No ve sus archivos | `PagePolicy::viewInPortal` |
+| Páginas | De esos Proyectos: marcadas visibles con todas sus Páginas padre visibles. De la wiki del Workspace: solo las compartidas con uno de sus Clientes («Compartida con» al editar la página), con sus Páginas padre compartidas también; por defecto ninguna (decidida 2026-11-29). No ve sus archivos | `PagePolicy::viewInPortal` |
 | Conversación con el cliente | Cada Tarea y Página tiene dos hilos (`thread`: `internal` y `client`, P-04). El cliente lee y escribe solo el suyo (`portal.comment`); el equipo lee ambos y escribe en el del cliente mientras el elemento esté visible para él | `viewClientThread`, `commentInClientThread` en `TaskPolicy` y `PagePolicy` |
 | Avisos | Solo de comentarios del hilo que puede leer; al abrirlos llega al portal. El equipo llega a la pestaña «Con el cliente» (`?hilo=cliente`) | `NotifyCommentRecipients`, `OpenNotificationController` |
 
 - Sigue sin entrar a ninguna página interna (Proyectos, Tareas, wiki, Pizarra, archivos), aunque el recurso esté visible para su Cliente (A-08): `view-projects` lo excluye y `view`/`update` le niegan cada recurso.
 - No crea ni edita nada (A-03); solo comenta, y edita o borra sus propios comentarios.
-- Las menciones del hilo del cliente incluyen a los usuarios del Cliente; las del hilo interno, nunca.
+- Las menciones del hilo del cliente incluyen a los usuarios del Cliente (en una Página de la wiki del Workspace, a los de los Clientes con que se compartió); las del hilo interno, nunca. Una Página compartida con varios Clientes tiene una sola conversación con todos ellos.
+- Ve el selector de espacios solo si es usuario cliente en más de un Workspace.
+- El acceso se revisa al abrir la página y en cada interacción posterior (`LeavesWhenAccessIsLost`): si deja de tenerlo (Proyecto oculto, Página ya no compartida, quitado del Cliente), vuelve a su inicio sin recargar.
 
 ### Ver como otro usuario (suplantación)
 

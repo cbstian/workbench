@@ -28,13 +28,15 @@ class WorkspaceSwitcher extends Component
 
     /**
      * Whether the user may see the picker and change workspace: anyone but a
-     * client user of the current workspace.
+     * client user of the current workspace, who only gets it when they
+     * belong to more than one workspace.
      */
     #[Computed]
     public function canSwitch(): bool
     {
         return $this->current === null
-            || auth()->user()->roleIn($this->current) !== WorkspaceRole::Client;
+            || auth()->user()->roleIn($this->current) !== WorkspaceRole::Client
+            || $this->workspaces->count() > 1;
     }
 
     /**

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Portal;
 
+use App\Livewire\Concerns\LeavesWhenAccessIsLost;
 use App\Livewire\Concerns\WithCurrentWorkspace;
 use App\Models\Client;
 use App\Models\Page;
@@ -23,7 +24,7 @@ use Livewire\Component;
 #[Title('Inicio')]
 class Home extends Component
 {
-    use WithCurrentWorkspace;
+    use LeavesWhenAccessIsLost, WithCurrentWorkspace;
 
     /**
      * Days ahead covered by «Próximas entregas».
@@ -119,7 +120,12 @@ class Home extends Component
     #[Computed]
     public function documentation(): Collection
     {
-        return app(ClientPortal::class)->visiblePages($this->workspace, null);
+        return app(ClientPortal::class)->visiblePages($this->workspace, null, auth()->user());
+    }
+
+    protected function stillHasAccess(): bool
+    {
+        return auth()->user()->can('view-portal');
     }
 
     public function render(): View

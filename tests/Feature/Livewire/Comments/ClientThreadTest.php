@@ -2,10 +2,12 @@
 
 use App\Actions\Comments\PostComment;
 use App\Enums\CommentThread;
+use App\Enums\WorkspaceRole;
 use App\Livewire\Comments\Conversations;
 use App\Livewire\Comments\Thread;
 use App\Models\Page;
 use App\Models\Task;
+use App\Models\User;
 use App\Notifications\Comments\CommentOnFollowedItem;
 use App\Notifications\Comments\MentionedInComment;
 use App\Notifications\Comments\RepliedToYourComment;
@@ -113,4 +115,15 @@ it('opens an alert in the portal for a client user and on the client tab for the
     $this->actingAs($owner)
         ->get(route('notifications.open', $owner->notifications()->sole()->id))
         ->assertRedirect(route('tasks.show', $task).'?hilo=cliente#comment-'.$question->uuid);
+});
+
+it('only offers the users of the clients a workspace page is shared with as mentions', function () {
+    ['clientUser' => $clientUser, 'workspace' => $workspace, 'client' => $client, 'otherClient' => $otherClient] = clientPortalSetup();
+    $otherClientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create();
+    $otherClientUser->clients()->attach($otherClient);
+    $page = Page::factory()->for($workspace)->sharedWith($client)->create();
+
+    expect($page->mentionableUsers(CommentThread::Client)->pluck('id'))
+        ->toContain($clientUser->id)
+        ->not->toContain($otherClientUser->id);
 });

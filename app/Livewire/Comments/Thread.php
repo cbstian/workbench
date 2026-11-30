@@ -6,6 +6,7 @@ use App\Actions\Comments\DeleteComment;
 use App\Actions\Comments\PostComment;
 use App\Actions\Comments\UpdateComment;
 use App\Enums\CommentThread;
+use App\Livewire\Concerns\LeavesWhenAccessIsLost;
 use App\Models\Page;
 use App\Models\PageComment;
 use App\Models\Task;
@@ -32,7 +33,7 @@ use TallStackUi\Traits\Interactions;
  */
 class Thread extends Component
 {
-    use Interactions;
+    use Interactions, LeavesWhenAccessIsLost;
 
     public const int MAX_LENGTH = 10000;
 
@@ -255,6 +256,11 @@ class Thread extends Component
     {
         unset($this->threads, $this->mentionNames, $this->isFollowing);
         $this->dispatch($this->commentable->commentableType().'-activity-changed');
+    }
+
+    protected function stillHasAccess(): bool
+    {
+        return auth()->user()->can($this->thread->viewAbility(), $this->commentable);
     }
 
     public function render(): View

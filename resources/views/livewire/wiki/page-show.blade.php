@@ -18,7 +18,7 @@
                       :description="'Actualizada '.$page->updated_at->diffForHumans()">
         <x-slot:actions>
             @if ($page->is_visible_to_client)
-                <x-badge text="Visible para el cliente" color="primary" light round />
+                <x-badge :text="$page->project_id === null ? 'Compartida con clientes' : 'Visible para el cliente'" color="primary" light round />
             @endif
             @unless ($editing)
                 <x-button icon="trash" text="Papelera" sm flat color="secondary" wire:click="confirmDelete" />
@@ -46,10 +46,16 @@
                     <x-ui.form-grid cols="2">
                         <x-select.styled label="Dentro de" wire:model="parentId" :options="$this->parentOptions($page->id)" searchable placeholder="Raíz de la wiki" />
 
-                        <div class="pt-6">
-                            <x-toggle label="Visible para el cliente" wire:model="isVisibleToClient" />
-                            <p class="mt-1 text-xs text-ink-subtle">Se registra; por ahora el usuario cliente no ve nada.</p>
-                        </div>
+                        @if ($page->project_id === null)
+                            <x-select.styled label="Compartida con" wire:model="clientIds" :options="$this->clientOptions" multiple searchable
+                                             placeholder="Ningún cliente"
+                                             hint="Solo esos clientes la ven en su portal, si también ven la página padre." />
+                        @else
+                            <div class="pt-6">
+                                <x-toggle label="Visible para el cliente" wire:model="isVisibleToClient" />
+                                <p class="mt-1 text-xs text-ink-subtle">El cliente del proyecto la ve en su portal si también ve la página padre.</p>
+                            </div>
+                        @endif
 
                         <div class="sm:col-span-2">
                             @include('livewire.wiki.partials.label-picker')

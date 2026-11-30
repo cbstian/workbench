@@ -25,10 +25,11 @@ class UpdatePage
     /**
      * @param  array{title: string, icon: string|null, body: string|null, is_visible_to_client: bool, parent_id: int|null}  $attributes
      * @param  list<int>  $labelIds
+     * @param  list<int>|null  $clientIds  Clients a workspace-wiki page is shared with; null leaves them as they are.
      */
-    public function handle(Page $page, User $actor, array $attributes, array $labelIds): void
+    public function handle(Page $page, User $actor, array $attributes, array $labelIds, ?array $clientIds = null): void
     {
-        DB::transaction(function () use ($page, $actor, $attributes, $labelIds): void {
+        DB::transaction(function () use ($page, $actor, $attributes, $labelIds, $clientIds): void {
             $page->fill([...$attributes, 'updated_by_id' => $actor->id]);
 
             $changes = [];
@@ -73,6 +74,10 @@ class UpdatePage
             }
 
             $this->syncLabels($page, $actor, $labelIds);
+
+            if ($clientIds !== null && $page->project_id === null) {
+                $page->clients()->sync($clientIds);
+            }
         });
     }
 

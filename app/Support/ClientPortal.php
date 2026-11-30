@@ -11,6 +11,7 @@ use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * What a client user sees in their portal (P-04, P-06, P-14, decididas
@@ -19,7 +20,9 @@ use Illuminate\Database\Eloquent\Collection;
  * - Projects of their clients marked visible to the client, with every task
  *   and subtask.
  * - Wiki pages marked visible whose ancestors are all visible too, in those
- *   projects or in the workspace wiki.
+ *   projects.
+ * - Workspace-wiki pages shared with one of their clients, whose ancestors
+ *   are shared with it too (decidida 2026-11-29). None until assigned.
  */
 final class ClientPortal
 {
@@ -63,9 +66,35 @@ final class ClientPortal
             return false;
         }
 
-        return $page->project_id === null
-            ? $this->isClientIn($user, $page->workspace_id)
-            : $this->canSeeProject($user, $page->project);
+        if ($page->project_id !== null) {
+            return $this->canSeeProject($user, $page->project);
+        }
+
+        if (! $this->isClientIn($user, $page->workspace_id)) {
+            return false;
+        }
+
+        $chain = [$page->id, ...$this->ancestorIds($page)];
+
+        return DB::table('client_page')
+            ->whereIn('page_id', $chain)
+            ->whereIn('client_id', $this->clientIdsIn($user, $page->workspace_id))
+            ->distinct()
+            ->count('page_id') === count($chain);
+    }
+
+    /**
+     * Ids of the user's clients in a workspace.
+     *
+     * @return list<int>
+     */
+    public function clientIdsIn(User $user, int $workspaceId): array
+    {
+        return $user->clients()
+            ->where('clients.workspace_id', $workspaceId)
+            ->pluck('clients.id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
     }
 
     /**
@@ -87,14 +116,19 @@ final class ClientPortal
 
     /**
      * Pages of a wiki (a project's, or the workspace's when null) that client
-     * users see, in tree order: parents first, siblings by position.
+     * users see, in tree order: parents first, siblings by position. In the
+     * workspace wiki only the pages shared with the user's clients count.
      *
      * @return Collection<int, Page>
      */
-    public function visiblePages(Workspace $workspace, ?Project $project): Collection
+    public function visiblePages(Workspace $workspace, ?Project $project, User $user): Collection
     {
         $pages = Page::query()
             ->inWiki($workspace, $project)
+            ->when($project === null, fn ($query) => $query->whereHas(
+                'clients',
+                fn ($query) => $query->whereKey($this->clientIdsIn($user, $workspace->id)),
+            ))
             ->select(['id', 'uuid', 'workspace_id', 'project_id', 'parent_id', 'title', 'icon', 'position', 'is_visible_to_client', 'updated_at'])
             ->orderBy('position')
             ->orderBy('title')
@@ -130,6 +164,24 @@ final class ClientPortal
             $commentable instanceof Page => route('portal.pages.show', $commentable),
             default => route('portal.index'),
         };
+    }
+
+    /**
+     * Ids of the page's ancestors, nearest first.
+     *
+     * @return list<int>
+     */
+    private function ancestorIds(Page $page): array
+    {
+        $ids = [];
+        $parentId = $page->parent_id;
+
+        while ($parentId !== null && ! in_array($parentId, $ids, true)) {
+            $ids[] = $parentId;
+            $parentId = Page::query()->whereKey($parentId)->value('parent_id');
+        }
+
+        return $ids;
     }
 
     /**

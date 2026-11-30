@@ -92,5 +92,5 @@ function clientPortalSetup(): array
     $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create(['name' => 'Carla Cliente', 'email' => 'carla@example.com']);
     $clientUser->clients()->attach($client);
 
-    return compact('owner', 'workspace', 'client', 'clientUser', 'member', 'project', 'task', 'hiddenProject', 'otherProject');
+    return compact('owner', 'workspace', 'client', 'otherClient', 'clientUser', 'member', 'project', 'task', 'hiddenProject', 'otherProject');
 }

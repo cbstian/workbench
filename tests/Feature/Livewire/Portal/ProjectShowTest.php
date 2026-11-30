@@ -60,3 +60,13 @@ it('lists only the project pages visible to the client, with visible ancestors',
         ->assertDontSeeText('Notas internas')
         ->assertDontSeeText('Hija de página interna');
 });
+
+it('sends the client user home when the project stops being shared while open', function () {
+    ['clientUser' => $clientUser, 'project' => $project] = clientPortalSetup();
+
+    $component = Livewire::actingAs($clientUser)->test(ProjectShow::class, ['project' => $project]);
+
+    $project->update(['is_visible_to_client' => false]);
+
+    $component->call('setView', 'list')->assertRedirect(route('dashboard'));
+});

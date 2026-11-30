@@ -6,6 +6,7 @@ use App\Actions\Wiki\CreatePage;
 use App\Actions\Wiki\UpdatePage;
 use App\Enums\PageActivityEvent;
 use App\Livewire\Concerns\WithWikiTree;
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\PageActivity;
 use App\Models\Project;
@@ -16,6 +17,7 @@ use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Attributes\Url;
@@ -43,6 +45,13 @@ class PageShow extends Component
     public ?string $body = null;
 
     public bool $isVisibleToClient = false;
+
+    /**
+     * Clients a workspace-wiki page is shared with.
+     *
+     * @var list<int>
+     */
+    public array $clientIds = [];
 
     public ?int $parentId = null;
 
@@ -107,6 +116,23 @@ class PageShow extends Component
     }
 
     /**
+     * Clients of the workspace, to share a workspace-wiki page with.
+     *
+     * @return list<array{label: string, value: int}>
+     */
+    #[Computed]
+    public function clientOptions(): array
+    {
+        if ($this->page->project_id !== null) {
+            return [];
+        }
+
+        return $this->page->workspace->clients()->orderBy('name')->get(['id', 'name'])
+            ->map(fn (Client $client): array => ['label' => $client->name, 'value' => $client->id])
+            ->all();
+    }
+
+    /**
      * The labels chosen in the form, in the order they were added.
      *
      * @return list<array{label: string, value: int, color: string|null}>
@@ -162,6 +188,8 @@ class PageShow extends Component
             'icon' => ['nullable', 'string', 'max:32'],
             'body' => ['nullable', 'string', 'max:200000'],
             'isVisibleToClient' => ['boolean'],
+            'clientIds' => ['array'],
+            'clientIds.*' => ['integer', Rule::in(array_column($this->clientOptions, 'value'))],
             'parentId' => ['nullable', 'integer', function (string $attribute, mixed $value, Closure $fail): void {
                 if (! in_array((int) $value, array_column($this->parentOptions($this->page->id), 'value'), true)) {
                     $fail('Elige una página de esta wiki que no sea esta ni una de sus subpáginas.');
@@ -172,15 +200,19 @@ class PageShow extends Component
         ], attributes: [
             'title' => 'título', 'icon' => 'icono', 'body' => 'contenido',
             'parentId' => 'página padre', 'labelIds' => 'etiquetas', 'labelIds.*' => 'etiqueta',
+            'clientIds' => 'clientes', 'clientIds.*' => 'cliente',
         ]);
+
+        $isWorkspacePage = $this->page->project_id === null;
+        $clientIds = $isWorkspacePage ? array_values(array_unique(array_map('intval', $validated['clientIds']))) : null;
 
         app(UpdatePage::class)->handle($this->page, auth()->user(), [
             'title' => trim($validated['title']),
             'icon' => $validated['icon'] ?: null,
             'body' => filled($validated['body']) ? $validated['body'] : null,
-            'is_visible_to_client' => (bool) $validated['isVisibleToClient'],
+            'is_visible_to_client' => $isWorkspacePage ? $clientIds !== [] : (bool) $validated['isVisibleToClient'],
             'parent_id' => $validated['parentId'] ? (int) $validated['parentId'] : null,
-        ], array_values(array_unique(array_map('intval', $validated['labelIds']))));
+        ], array_values(array_unique(array_map('intval', $validated['labelIds']))), $clientIds);
 
         $this->page->refresh();
         $this->editing = false;
@@ -274,6 +306,9 @@ class PageShow extends Component
         $this->icon = $this->page->icon;
         $this->body = $this->page->body;
         $this->isVisibleToClient = $this->page->is_visible_to_client;
+        $this->clientIds = $this->page->project_id === null
+            ? $this->page->clients()->pluck('clients.id')->map(fn ($id): int => (int) $id)->all()
+            : [];
         $this->parentId = $this->page->parent_id;
         $this->labelIds = $this->page->labels()->pluck('wiki_labels.id')->map(fn ($id): int => (int) $id)->all();
     }

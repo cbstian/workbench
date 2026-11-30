@@ -6,6 +6,7 @@ use App\Livewire\Trash\Index as TrashIndex;
 use App\Livewire\Wiki\Index;
 use App\Livewire\Wiki\PageFiles;
 use App\Livewire\Wiki\PageShow;
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\User;
@@ -85,12 +86,13 @@ it('creates pages and subpages in the right wiki (F-09)', function () {
 it('edits a page and records the history without versions (RN-09)', function () {
     ['owner' => $owner, 'workspace' => $workspace] = wikiSetup();
     $page = Page::factory()->create(['workspace_id' => $workspace->id, 'title' => 'Antes', 'body' => 'Hola']);
+    $client = Client::factory()->for($workspace)->create();
 
     Livewire::actingAs($owner)->test(PageShow::class, ['page' => $page])
         ->call('startEditing')
         ->set('title', 'Después')
         ->set('body', "# Título\n\nTexto **importante**.")
-        ->set('isVisibleToClient', true)
+        ->set('clientIds', [$client->id])
         ->call('save')
         ->assertHasNoErrors()
         ->assertSet('editing', false)
@@ -101,6 +103,7 @@ it('edits a page and records the history without versions (RN-09)', function () 
 
     expect($page->title)->toBe('Después')
         ->and($page->is_visible_to_client)->toBeTrue()
+        ->and($page->clients()->pluck('clients.id')->all())->toBe([$client->id])
         ->and($page->activities()->pluck('event')->map->value->sort()->values()->all())->toBe(['body_updated', 'updated'])
         ->and($page->activities()->where('event', 'body_updated')->sole()->metadata)->toEqual(['old_length' => 4, 'new_length' => 31]);
 });

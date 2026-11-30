@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Workspace;
@@ -65,5 +66,13 @@ class PageFactory extends Factory
     public function visibleToClient(): static
     {
         return $this->state(fn (): array => ['is_visible_to_client' => true]);
+    }
+
+    /**
+     * A workspace-wiki page shared with the given client.
+     */
+    public function sharedWith(Client $client): static
+    {
+        return $this->visibleToClient()->afterCreating(fn (Page $page) => $page->clients()->attach($client));
     }
 }

@@ -169,6 +169,17 @@ class Page extends Model implements Commentable
     }
 
     /**
+     * Clients a workspace-wiki page is shared with. Project pages follow the
+     * project's client instead and never use it.
+     *
+     * @return BelongsToMany<Client, $this, ClientPageAssignment>
+     */
+    public function clients(): BelongsToMany
+    {
+        return $this->belongsToMany(Client::class, 'client_page')->using(ClientPageAssignment::class);
+    }
+
+    /**
      * @return HasMany<PageFile, $this>
      */
     public function files(): HasMany
@@ -216,8 +227,8 @@ class Page extends Model implements Commentable
     /**
      * Whoever can read the thread: the project team with wiki access, or only
      * the super admin for the workspace wiki (RN-24). The client thread adds
-     * the users of the project's client, or every client user of the
-     * workspace for a workspace page.
+     * the users of the project's client, or the users of the clients a
+     * workspace page is shared with.
      *
      * @return Collection<int, User>
      */
@@ -226,7 +237,7 @@ class Page extends Model implements Commentable
         $clientUsers = match (true) {
             $thread !== CommentThread::Client => [],
             $this->project_id !== null => $this->project->client?->users()->get() ?? [],
-            default => User::query()->whereHas('clients', fn (Builder $query) => $query->where('clients.workspace_id', $this->workspace_id))->get(),
+            default => User::query()->whereHas('clients', fn (Builder $query) => $query->whereIn('clients.id', $this->clients()->select('clients.id')))->get(),
         };
 
         return $this->filterMentionable([

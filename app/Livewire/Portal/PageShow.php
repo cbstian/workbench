@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Portal;
 
+use App\Livewire\Concerns\LeavesWhenAccessIsLost;
 use App\Models\Page;
 use App\Support\ClientPortal;
 use App\Support\CurrentWorkspace;
@@ -17,6 +18,8 @@ use Livewire\Component;
  */
 class PageShow extends Component
 {
+    use LeavesWhenAccessIsLost;
+
     public Page $page;
 
     public function mount(): void
@@ -40,7 +43,7 @@ class PageShow extends Component
     #[Computed]
     public function tree(): Collection
     {
-        return app(ClientPortal::class)->visiblePages($this->page->workspace, $this->page->project);
+        return app(ClientPortal::class)->visiblePages($this->page->workspace, $this->page->project, auth()->user());
     }
 
     /**
@@ -73,6 +76,11 @@ class PageShow extends Component
     public function children(): Collection
     {
         return $this->tree->where('parent_id', $this->page->id)->values();
+    }
+
+    protected function stillHasAccess(): bool
+    {
+        return auth()->user()->can('viewInPortal', $this->page);
     }
 
     public function render(): View
