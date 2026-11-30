@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\CreateTaskLabel;
 use App\Models\Project;
 use App\Models\TaskLabel;
 use Closure;
@@ -88,7 +89,7 @@ class TaskLabels extends Component
 
         $this->editingId !== null
             ? $this->project->taskLabels()->findOrFail($this->editingId)->update($attributes)
-            : $this->project->taskLabels()->create($attributes);
+            : app(CreateTaskLabel::class)->handle($this->project, $attributes['name'], $attributes['color']);
 
         $this->showForm = false;
         unset($this->labels);
