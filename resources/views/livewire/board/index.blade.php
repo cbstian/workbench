@@ -50,7 +50,7 @@
                  init() { document.documentElement.style.overflow = 'hidden' },
                  destroy() { document.documentElement.style.overflow = '' },
              }"
-             x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, select, #board-task-modal')) { $wire.set('focus', false) }"
+             x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, select, [data-floating]') && ! document.querySelector('[data-task-panel][data-open=yes]')) { $wire.set('focus', false) }"
              role="dialog" aria-modal="true" aria-label="Pizarra sin distracciones"
          @endif
          @class(['fixed inset-0 z-50 flex flex-col bg-canvas' => $focus])>
@@ -91,9 +91,9 @@
                         @foreach ($this->days as $day)
                             <th wire:key="head-{{ $day->toDateString() }}"
                                 @class([
-                                    'sticky top-0 z-20 border-b border-r border-line px-1 py-1.5 text-center font-medium',
-                                    'bg-canvas bg-linear-to-b from-today to-today text-ink' => $day->isToday(),
-                                    'bg-canvas text-ink-muted' => ! $day->isToday(),
+                                    'sticky top-0 z-20 border-b border-r px-1 py-1.5 text-center font-medium',
+                                    'border-today-line bg-canvas bg-linear-to-b from-today to-today text-ink' => $day->isToday(),
+                                    'border-line bg-canvas text-ink-muted' => ! $day->isToday(),
                                 ])>
                                 <span class="block">{{ $this->weekday($day) }}</span>
                                 <span class="block text-sm font-semibold text-ink">{{ $day->format('j') }}</span>
@@ -212,5 +212,5 @@
     @endif
     </div>
 
-    <livewire:board.task-modal wire:key="board-task-modal" />
+    <livewire:tasks.task-panel wire:key="board-task-panel" />
 </x-ui.page>

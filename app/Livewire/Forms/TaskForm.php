@@ -7,6 +7,7 @@ use App\Actions\Tasks\UpdateTask;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -19,6 +20,13 @@ class TaskForm extends Form
     public ?Project $project = null;
 
     public ?Task $task = null;
+
+    /**
+     * Who is creating the task while store() runs: they may assign themselves
+     * before joining the team (CreateTask adds them). Not a public property,
+     * so the browser cannot set it.
+     */
+    private ?int $creatorId = null;
 
     public string $name = '';
 
@@ -83,7 +91,9 @@ class TaskForm extends Form
             'starts_on' => ['nullable', 'date'],
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
             'assignee_ids' => ['array'],
-            'assignee_ids.*' => ['integer', Rule::exists('project_user', 'user_id')->where('project_id', $projectId)],
+            'assignee_ids.*' => ['integer', Rule::exists('users', 'id')->where(fn (Builder $query) => $query
+                ->whereExists(fn ($member) => $member->from('project_user')->whereColumn('project_user.user_id', 'users.id')->where('project_user.project_id', $projectId))
+                ->when($this->creatorId !== null, fn (Builder $query) => $query->orWhere('id', $this->creatorId)))],
             'label_ids' => ['array'],
             'label_ids.*' => ['integer', Rule::exists('task_labels', 'id')->where('project_id', $projectId)->whereNull('deleted_at')],
         ];
@@ -121,7 +131,13 @@ class TaskForm extends Form
 
     public function store(User $actor, ?Task $parent = null): Task
     {
-        $validated = $this->validate();
+        $this->creatorId = $actor->id;
+
+        try {
+            $validated = $this->validate();
+        } finally {
+            $this->creatorId = null;
+        }
 
         $task = app(CreateTask::class)->handle(
             $this->project,

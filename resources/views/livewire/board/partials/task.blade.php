@@ -10,7 +10,7 @@
 @php($closed = $task->completed_at !== null)
 @php($overdue = ! $closed && $to < today()->toDateString())
 <button type="button" wire:key="task-{{ $task->id }}-{{ $date }}"
-        x-on:click.stop="$dispatch('board-task-open', { task: @js($task->uuid) })"
+        x-on:click.stop="$dispatch('task-panel-open', { task: @js($task->uuid) })"
         data-task="{{ $task->name }}" data-status="{{ $task->status?->name }}" data-overdue="{{ $overdue ? '1' : '0' }}"
         title="{{ $task->parent ? $task->parent->name.' › ' : '' }}{{ $task->name }} · {{ $task->status?->name }} · Prioridad {{ $task->priority?->name }}"
         @class([

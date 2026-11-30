@@ -103,6 +103,9 @@ class Show extends Component
         $this->toast()->success('Tarea guardada')->send();
     }
 
+    /**
+     * New subtask with its creator as assignee (CreateTask adds them to the team if needed).
+     */
     public function addSubtask(): void
     {
         $this->authorize('addSubtask', $this->task);
@@ -112,7 +115,13 @@ class Show extends Component
             attributes: ['newSubtaskName' => 'nombre de la subtarea'],
         );
 
-        app(CreateTask::class)->handle($this->task->project, auth()->user(), ['name' => trim($validated['newSubtaskName'])], parent: $this->task);
+        app(CreateTask::class)->handle(
+            $this->task->project,
+            auth()->user(),
+            ['name' => trim($validated['newSubtaskName'])],
+            [(int) auth()->id()],
+            parent: $this->task,
+        );
 
         $this->newSubtaskName = '';
         unset($this->subtasks, $this->activities);

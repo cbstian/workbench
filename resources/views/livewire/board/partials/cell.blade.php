@@ -1,19 +1,21 @@
 {{--
     A day cell: the tasks whose dates cover the day. Clicking the empty area
-    (or +) opens the new task modal with that day as start and end.
+    (or +) opens the task panel with that day as start and end.
 
     Expects $project, $date, $tasks, $idle and $canCreate. Alpine scope comes
     from the table, so the cell carries no state of its own.
 --}}
 @php($isToday = $date === today()->toDateString())
 <td @class([
-        'relative border-b border-r border-line p-1 align-top',
+        'relative border-b border-r p-1 align-top',
+        'border-today-line' => $isToday,
+        'border-line' => ! $isToday,
         'bg-today' => $isToday && ! $project->isPaused(),
         'bg-canvas' => ! $isToday || $project->isPaused(),
         'cursor-copy' => $canCreate,
     ])
     @if ($canCreate)
-        x-on:click="if ($event.target === $el || $event.target.dataset.cellBody !== undefined) $dispatch('board-task-create', { project: @js($project->uuid), date: @js($date) })"
+        x-on:click="if ($event.target === $el || $event.target.dataset.cellBody !== undefined) $dispatch('task-panel-create', { project: @js($project->uuid), date: @js($date) })"
     @endif
     data-date="{{ $date }}" data-idle="{{ $idle ? '1' : '0' }}">
     @if ($idle)
@@ -32,7 +34,7 @@
 
         @if ($canCreate)
             <button type="button"
-                    x-on:click.stop="$dispatch('board-task-create', { project: @js($project->uuid), date: @js($date) })"
+                    x-on:click.stop="$dispatch('task-panel-create', { project: @js($project->uuid), date: @js($date) })"
                     class="self-start rounded px-1 text-ink-subtle opacity-0 hover:bg-hover hover:text-ink focus:opacity-100 group-hover:opacity-100">
                 <span class="sr-only">Nueva tarea en {{ $project->name }} el {{ $date }}</span>
                 <span aria-hidden="true">+</span>

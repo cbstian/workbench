@@ -11,9 +11,12 @@ return new class extends Migration
      * Run the migrations.
      *
      * A project belongs to a workspace and optionally to a client of the same
-     * workspace (RN-02, RN-13, A-04). Its team holds admins and members only,
-     * never client users (RN-21); task assignees reference this table, which
-     * is how RN-18 reaches the database.
+     * workspace (RN-02, RN-13, A-04). Its team holds admins and members, and
+     * the account owner when they take a task, never client users (RN-21);
+     * task assignees reference this table, which is how RN-18 reaches the
+     * database. The owner has no workspace_user row, so the team references
+     * users and a trigger checks the role; leaving the workspace removes the
+     * user from its teams.
      *
      * Priority, due date and pause feed the workspace board (E11). The row
      * order (board_position) is shared by the workspace; hiding a row is per
@@ -61,9 +64,7 @@ return new class extends Migration
             $table->foreign(['project_id', 'workspace_id'])
                 ->references(['id', 'workspace_id'])->on('projects')
                 ->cascadeOnDelete();
-            $table->foreign(['workspace_id', 'user_id'])
-                ->references(['workspace_id', 'user_id'])->on('workspace_user')
-                ->cascadeOnDelete();
+            $table->foreign('user_id')->references('id')->on('users')->cascadeOnDelete();
         });
 
         Schema::create('board_project_hides', function (Blueprint $table) {
@@ -91,8 +92,13 @@ return new class extends Migration
                     where workspace_id = new.workspace_id
                         and user_id = new.user_id
                         and role in ('admin', 'member')
+                ) and not exists (
+                    select 1 from workspaces
+                    join accounts on accounts.id = workspaces.account_id
+                    where workspaces.id = new.workspace_id
+                        and accounts.owner_id = new.user_id
                 ) then
-                    raise exception 'Only admins and members can join a project team (RN-18, RN-21)'
+                    raise exception 'Only the account owner, admins and members can join a project team (RN-18, RN-21)'
                         using errcode = 'check_violation';
                 end if;
 
@@ -104,6 +110,23 @@ return new class extends Migration
             before insert or update on project_user
             for each row
             execute function project_user_requires_internal_role();
+
+            create or replace function workspace_user_leaves_project_teams()
+            returns trigger
+            language plpgsql
+            as $$
+            begin
+                delete from project_user
+                where workspace_id = old.workspace_id and user_id = old.user_id;
+
+                return old;
+            end;
+            $$;
+
+            create trigger workspace_user_leaves_project_teams
+            after delete on workspace_user
+            for each row
+            execute function workspace_user_leaves_project_teams();
             SQL);
     }
 
@@ -112,6 +135,9 @@ return new class extends Migration
      */
     public function down(): void
     {
+        DB::statement('drop trigger if exists workspace_user_leaves_project_teams on workspace_user');
+        DB::statement('drop function if exists workspace_user_leaves_project_teams()');
+
         Schema::dropIfExists('board_project_hides');
         Schema::dropIfExists('project_user');
         Schema::dropIfExists('projects');

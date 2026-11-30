@@ -209,6 +209,7 @@ Estados relevantes:
   - [ ] Dada una Tarea nueva, cuando se intenta crear sin estado, entonces no se permite.
   - [ ] Dada una Tarea, cuando cambia de estado, entonces usa solo los estados de su Proyecto y nunca queda sin estado.
   - [ ] Dado un miembro, cuando crea una Tarea, entonces puede asignarla a sí mismo o al equipo del Proyecto.
+  - [ ] Dada una Tarea o subtarea nueva, entonces quien la crea viene asignado por defecto; si es el Super admin y no estaba en el equipo, queda en el equipo al guardarla.
   - [ ] Dado un miembro, entonces ve todas las Tareas de sus Proyectos.
   - [ ] Dado un miembro, cuando intenta modificar una Tarea que no tiene asignada, entonces no se permite.
 

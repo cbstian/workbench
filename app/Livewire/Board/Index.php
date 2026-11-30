@@ -27,7 +27,7 @@ use TallStackUi\Traits\Interactions;
  * Shared workspace board: one row per visible project, one column per day
  * of the selected week (E11). A cell lists the tasks whose dates cover that
  * day; undated tasks stay off the board. Tasks are created and edited in
- * App\Livewire\Board\TaskModal, so opening one does not re-render the grid.
+ * App\Livewire\Tasks\TaskPanel, so opening one does not re-render the grid.
  * Priority, pause and row order are shared; hiding a row is personal. Week
  * and filters live in the URL.
  *
@@ -386,9 +386,9 @@ class Index extends Component
     }
 
     /**
-     * A task was created, edited or removed from the modal.
+     * A task was created, edited or removed in the task panel.
      */
-    #[On('board-tasks-changed')]
+    #[On('tasks-changed')]
     public function refreshTasks(): void
     {
         unset($this->rows, $this->creatableProjectIds);

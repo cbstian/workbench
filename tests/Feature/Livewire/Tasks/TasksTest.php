@@ -2,8 +2,8 @@
 
 use App\Enums\TaskActivityEvent;
 use App\Enums\WorkspaceRole;
-use App\Livewire\Projects\TaskBoard;
 use App\Livewire\Tasks\Show;
+use App\Livewire\Tasks\TaskPanel;
 use App\Livewire\Trash\Index;
 use App\Models\Project;
 use App\Models\Task;
@@ -47,8 +47,8 @@ it('creates a task with the initial values of the project (RN-22)', function () 
     $label = $project->taskLabels()->create(['name' => 'Bug']);
 
     Livewire::actingAs($member)
-        ->test(TaskBoard::class, ['project' => $project])
-        ->call('createTask')
+        ->test(TaskPanel::class)
+        ->call('create', $project->uuid)
         ->assertSet('form.status_id', $project->initialStatus->id)
         ->assertSet('form.assignee_ids', [$member->id])
         ->set('form.name', 'Preparar propuesta')
@@ -56,7 +56,7 @@ it('creates a task with the initial values of the project (RN-22)', function () 
         ->set('form.label_ids', [$label->id])
         ->set('form.starts_on', '2026-11-01')
         ->set('form.ends_on', '2026-11-10')
-        ->call('saveTask')
+        ->call('save')
         ->assertHasNoErrors();
 
     $task = $project->tasks()->sole();
@@ -75,22 +75,22 @@ it('validates the task (A-06, A-12, A-22)', function () {
     $foreignStatus = Project::factory()->create()->initialStatus;
 
     Livewire::actingAs($owner)
-        ->test(TaskBoard::class, ['project' => $project])
-        ->call('createTask')
+        ->test(TaskPanel::class)
+        ->call('create', $project->uuid)
         ->set('form.name', '')
         ->set('form.status_id', $foreignStatus->id)
         ->set('form.starts_on', '2026-11-10')
         ->set('form.ends_on', '2026-11-01')
         ->set('form.assignee_ids', [$clientUser->id])
-        ->call('saveTask')
+        ->call('save')
         ->assertHasErrors(['form.name', 'form.status_id', 'form.ends_on', 'form.assignee_ids.0']);
 
     Livewire::actingAs($owner)
-        ->test(TaskBoard::class, ['project' => $project])
-        ->call('createTask')
+        ->test(TaskPanel::class)
+        ->call('create', $project->uuid)
         ->set('form.name', 'Sin estado')
         ->set('form.status_id', null)
-        ->call('saveTask')
+        ->call('save')
         ->assertHasErrors(['form.status_id' => 'required']);
 });
 
@@ -195,7 +195,8 @@ it('adds subtasks of one level only (RN-17, A-11)', function () {
 
     $subtask = $task->subtasks()->sole();
 
-    expect($subtask->status_id)->toBe($project->initialStatus->id);
+    expect($subtask->status_id)->toBe($project->initialStatus->id)
+        ->and($subtask->assignees->pluck('id')->all())->toBe([$admin->id]);
 
     Livewire::actingAs($admin)->test(Show::class, ['task' => $subtask])
         ->assertDontSeeText('Nueva subtarea')

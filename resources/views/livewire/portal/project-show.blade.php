@@ -66,7 +66,7 @@
         </div>
 
         @if ($view === 'kanban')
-            <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+            <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2">
                 @foreach ($this->columns as $status)
                     <section wire:key="portal-column-{{ $status->id }}" class="flex w-72 shrink-0 flex-col rounded-xl bg-surface-muted p-2" aria-label="{{ $status->name }}">
                         <header class="flex items-center gap-2 px-1.5 pb-2">

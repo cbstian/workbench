@@ -11,7 +11,7 @@
  * Where each value comes from:
  *   - Palette surfaces (canvas, sidebar, surface, ink, line…): set by the
  *     active palette, see resources/css/theme/palettes/index.css.
- *   - Derived (accent, ring, today, hover, active, scrollbar, grid dot):
+ *   - Derived (accent, ring, today, today-line, hover, active, scrollbar, grid dot):
  *     computed below from the palette, so a new palette gets them for free.
  *   - Shared (priorities, overdue, chart-2…6, overlay, brand): defined below,
  *     the same for every palette unless a palette overrides them.
@@ -72,6 +72,7 @@
         --wb-accent: var(--wb-primary-500);
         --wb-ring: color-mix(in srgb, var(--wb-primary-500) 35%, transparent);
         --wb-today: color-mix(in srgb, var(--wb-primary-500) 14%, transparent);
+        --wb-today-line: color-mix(in srgb, var(--wb-primary-500) 38%, var(--wb-line));
         --wb-hover: color-mix(in srgb, var(--wb-ink) 6%, transparent);
         --wb-active: color-mix(in srgb, var(--wb-ink) 9%, transparent);
         --wb-scrollbar-thumb: color-mix(in srgb, var(--wb-ink) 18%, transparent);
@@ -84,6 +85,7 @@
         --wb-accent: var(--wb-primary-400);
         --wb-ring: color-mix(in srgb, var(--wb-primary-400) 40%, transparent);
         --wb-today: color-mix(in srgb, var(--wb-primary-400) 18%, transparent);
+        --wb-today-line: color-mix(in srgb, var(--wb-primary-400) 40%, var(--wb-line));
         --wb-hover: color-mix(in srgb, var(--wb-ink) 6%, transparent);
         --wb-active: color-mix(in srgb, var(--wb-ink) 9%, transparent);
         --wb-scrollbar-thumb: color-mix(in srgb, var(--wb-ink) 15%, transparent);
@@ -115,5 +117,6 @@
     --color-priority-high: var(--wb-priority-high);
     --color-priority-urgent: var(--wb-priority-urgent);
     --color-today: var(--wb-today);
+    --color-today-line: var(--wb-today-line);
     --color-overdue: var(--wb-overdue);
 }

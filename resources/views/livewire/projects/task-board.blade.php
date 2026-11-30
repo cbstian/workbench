@@ -34,7 +34,7 @@
 
         @if ($this->canCreateTasks)
             <div class="ml-auto">
-                <x-button icon="plus" text="Nueva tarea" sm wire:click="createTask" />
+                <x-button icon="plus" text="Nueva tarea" sm x-on:click="$dispatch('task-panel-create', { project: @js($project->uuid) })" />
             </div>
         @endif
     </div>
@@ -53,7 +53,7 @@
 
     @if ($view === 'kanban')
         {{-- Kanban: one column per status, drag to move --}}
-        <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+        <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2">
             @foreach ($this->columns as $column)
                 @php($columnTasks = $this->tasks->where('status_id', $column->id))
                 <section wire:key="column-{{ $column->id }}" class="flex w-72 shrink-0 flex-col rounded-lg bg-surface-muted p-2" aria-label="{{ $column->name }}">
@@ -62,7 +62,7 @@
                         <h3 class="min-w-0 flex-1 truncate text-sm font-medium text-ink">{{ $column->name }}</h3>
                         <span class="text-xs text-ink-subtle tabular-nums">{{ $columnTasks->count() }}</span>
                         @if ($this->canCreateTasks)
-                            <button type="button" wire:click="createTask({{ $column->id }})"
+                            <button type="button" x-on:click="$dispatch('task-panel-create', { project: @js($project->uuid), status: {{ $column->id }} })"
                                     class="inline-flex size-6 items-center justify-center rounded text-ink-subtle hover:bg-hover hover:text-ink"
                                     aria-label="Nueva tarea en {{ $column->name }}">
                                 <x-icon icon="plus" class="size-4" />
@@ -73,12 +73,13 @@
                     <ul wire:sort="moveTask" wire:sort:group="tasks" wire:sort:group-id="{{ $column->id }}"
                         class="flex min-h-16 flex-1 flex-col gap-2">
                         @foreach ($columnTasks as $task)
-                            <li wire:key="card-{{ $task->id }}" wire:sort:item="{{ $task->id }}" wire:click="editTask({{ $task->id }})"
+                            <li wire:key="card-{{ $task->id }}" wire:sort:item="{{ $task->id }}"
+                                x-on:click="$dispatch('task-panel-open', { task: @js($task->uuid) })"
                                 class="cursor-pointer rounded-md border border-line bg-surface p-2.5 shadow-xs transition-colors hover:border-line-strong active:cursor-grabbing">
-                                <button type="button"
-                                        @class(['block w-full text-left text-sm', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
+                                <x-app.task-link :task="$task"
+                                                 @class(['block w-full text-left text-sm', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                     {{ $task->name }}
-                                </button>
+                                </x-app.task-link>
 
                                 @if ($task->labels->isNotEmpty())
                                     <div class="mt-2 flex flex-wrap gap-1">
@@ -127,10 +128,10 @@
                         @foreach ($this->listTasks as $task)
                             <tr wire:key="row-{{ $task->id }}" class="hover:bg-hover">
                                 <td class="max-w-sm px-4 py-2.5">
-                                    <button type="button" wire:click="editTask({{ $task->id }})"
-                                            @class(['block max-w-full truncate text-left hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
+                                    <x-app.task-link :task="$task"
+                                                     @class(['block max-w-full truncate text-left hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         {{ $task->name }}
-                                    </button>
+                                    </x-app.task-link>
                                     @if ($task->subtasks_count > 0)
                                         <span class="text-xs text-ink-subtle">{{ $task->closed_subtasks_count }}/{{ $task->subtasks_count }} subtareas</span>
                                     @endif
@@ -199,12 +200,12 @@
                                 ])>{{ $day['date']->day }}</p>
 
                                 @foreach ($day['tasks']->take(3) as $task)
-                                    <button type="button" wire:click="editTask({{ $task->id }})" wire:key="cal-{{ $day['date']->format('md') }}-{{ $task->id }}"
+                                    <x-app.task-link :task="$task" wire:key="cal-{{ $day['date']->format('md') }}-{{ $task->id }}"
                                             title="{{ $task->name }}"
                                             @class(['flex w-full items-center gap-1 truncate rounded border border-line bg-surface px-1.5 py-0.5 text-left text-xs hover:bg-hover', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         <span class="size-1.5 shrink-0 rounded-full bg-ink-subtle" @if ($task->status->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
                                         <span class="truncate">{{ $task->name }}</span>
-                                    </button>
+                                    </x-app.task-link>
                                 @endforeach
 
                                 @if ($day['tasks']->count() > 3)
@@ -219,60 +220,5 @@
     @endif
 
     {{-- Create a task, or open one from any view --}}
-    @php($editingTask = $this->editingTask)
-    <x-slide id="task-slide" wire="showTaskForm" :title="$editingTask ? 'Tarea' : 'Nueva tarea'" size="xl">
-        @if ($editingTask)
-            <div class="mb-5 flex flex-wrap items-center gap-2">
-                @if ($editingTask->completed_at)
-                    <x-badge text="Cerrada" color="green" light round />
-                @endif
-                @if ($editingTask->parent)
-                    <span class="text-sm text-ink-muted">Subtarea de «{{ $editingTask->parent->name }}»</span>
-                @endif
-                <a href="{{ route('tasks.show', $editingTask) }}" wire:navigate
-                   class="ml-auto inline-flex items-center gap-1 text-sm text-ink-muted hover:text-ink hover:underline">
-                    Abrir página completa
-                    <x-icon icon="arrow-top-right-on-square" class="size-4" />
-                </a>
-            </div>
-
-            @unless ($this->canEditTask)
-                <div class="mb-5 flex items-start gap-2 rounded-md border border-line bg-hover px-3 py-2 text-sm text-ink-muted">
-                    <x-icon icon="lock-closed" class="mt-0.5 size-4 shrink-0" />
-                    Puedes ver esta tarea, pero solo la editan los admins del proyecto y quienes la tienen asignada.
-                </div>
-            @endunless
-        @endif
-
-        <form id="task-form" wire:submit="saveTask" class="space-y-8">
-            @include('livewire.tasks.partials.fields', [
-                'readonly' => $editingTask !== null && ! $this->canEditTask,
-                'editorKey' => $taskFormVersion,
-            ])
-
-            @unless ($editingTask)
-                <x-upload label="Adjuntos" wire:model="pendingUploads" multiple delete
-                          placeholder="Adjuntar archivos…" tip="Hasta 10 archivos de 10 MB cada uno" />
-            @endunless
-        </form>
-
-        @if ($editingTask)
-            <div class="mt-8">
-                <livewire:tasks.attachments :task="$editingTask" wire:key="board-attachments-{{ $editingTask->id }}-{{ $taskFormVersion }}" />
-            </div>
-
-            <div class="mt-8">
-                <livewire:comments.conversations :commentable="$editingTask" wire:key="board-comments-{{ $editingTask->id }}-{{ $taskFormVersion }}" />
-            </div>
-        @endif
-
-        <x-slot:footer>
-            <x-button flat color="secondary" :text="$editingTask && ! $this->canEditTask ? 'Cerrar' : 'Cancelar'" sm wire:click="$set('showTaskForm', false)" />
-            @if (! $editingTask)
-                <x-button type="submit" form="task-form" text="Crear tarea" sm loading="saveTask" />
-            @elseif ($this->canEditTask)
-                <x-button type="submit" form="task-form" text="Guardar cambios" sm loading="saveTask" />
-            @endif
-        </x-slot:footer>
-    </x-slide>
+    <livewire:tasks.task-panel wire:key="project-task-panel" />
 </div>

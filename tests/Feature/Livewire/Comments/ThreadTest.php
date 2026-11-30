@@ -3,7 +3,7 @@
 use App\Enums\PageActivityEvent;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Comments\Thread;
-use App\Livewire\Projects\TaskBoard;
+use App\Livewire\Tasks\TaskPanel;
 use App\Livewire\Trash\Index as TrashIndex;
 use App\Models\Page;
 use App\Models\Project;
@@ -190,7 +190,7 @@ it('does not let a member delete another person\'s page comment', function () {
 it('shows comments in the task side panel', function () {
     ['task' => $task, 'project' => $project, 'member' => $member] = threadSetup();
 
-    Livewire::actingAs($member)->test(TaskBoard::class, ['project' => $project])
-        ->call('editTask', $task->id)
+    Livewire::actingAs($member)->test(TaskPanel::class)
+        ->call('edit', $task->uuid)
         ->assertSeeLivewire(Thread::class);
 });

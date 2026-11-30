@@ -3,10 +3,12 @@
  * while the pointer is over the scroll area (or it has keyboard focus).
  * Colors come from the --wb-scrollbar-* tokens, so it follows the theme.
  *
- * Usage: <nav class="overflow-y-auto scrollbar-subtle">
+ * Usage: <nav class="overflow-y-auto overscroll-contain scrollbar-subtle">
+ *
+ * It does not set overscroll-behavior: a horizontal scroller (kanban) must
+ * let vertical wheel scrolling reach the page.
  */
 @utility scrollbar-subtle {
-    overscroll-behavior: contain;
     scrollbar-gutter: stable;
     scrollbar-width: thin;
     scrollbar-color: transparent transparent;

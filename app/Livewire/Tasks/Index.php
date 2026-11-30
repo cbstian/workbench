@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection as SupportCollection;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\On;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -27,6 +28,7 @@ use TallStackUi\Traits\Interactions;
  * Root tasks of every project the user may open, in the same three views as
  * a project (kanban, list, calendar). The kanban groups by status category,
  * since each project names its own statuses. View and filters live in the URL.
+ * Tasks open in the shared task panel (Tasks\TaskPanel).
  *
  * Logic lives here; markup lives in resources/views/livewire/tasks/index.blade.php.
  */
@@ -319,6 +321,15 @@ class Index extends Component
     public function calendarMonth(): Carbon
     {
         return TaskCalendar::month($this->month !== '' ? $this->month : now()->format('Y-m'));
+    }
+
+    /**
+     * The task panel saved, completed or deleted a task.
+     */
+    #[On('tasks-changed')]
+    public function refreshTasks(): void
+    {
+        unset($this->tasks);
     }
 
     /**

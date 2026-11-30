@@ -152,7 +152,7 @@ erDiagram
     workspaces ||--o{ projects : "tiene"
     clients |o--o{ projects : "0..1 Cliente"
     projects ||--o{ project_user : "equipo"
-    workspace_user ||--o{ project_user : "role in (admin, member)"
+    users ||--o{ project_user : "admin, member o dueño"
     projects ||--|{ project_statuses : "estados"
     projects ||--|{ project_priorities : "prioridades"
     projects ||--o{ task_labels : "etiquetas"
@@ -303,7 +303,7 @@ Usuarios cliente de cada Cliente; un usuario cliente puede estar en varios (RN-0
 |---|---|---|---|
 | `workspace_id` | `bigint` | no | denormalizado para las FK compuestas |
 | `client_id` | `bigint` | no | PK; FK `(client_id, workspace_id) → clients(id, workspace_id)` cascade |
-| `user_id` | `bigint` | no | PK; FK `(workspace_id, user_id) → workspace_user` cascade |
+| `user_id` | `bigint` | no | PK; FK `→ users` cascade |
 | `created_at` | `timestamptz` | | |
 
 Trigger `client_user_requires_client_role`: la membresía referenciada debe tener `role = 'client'`.
@@ -335,11 +335,11 @@ Trigger `client_user_requires_client_role`: la membresía referenciada debe tene
 |---|---|---|---|
 | `workspace_id` | `bigint` | no | FK `(project_id, workspace_id) → projects(id, workspace_id)` cascade |
 | `project_id` | `bigint` | no | PK |
-| `user_id` | `bigint` | no | PK; FK `(workspace_id, user_id) → workspace_user` cascade |
+| `user_id` | `bigint` | no | PK; FK `→ users` cascade |
 | `created_by_id` | `bigint → users` | sí | |
 | `created_at` | `timestamptz` | | |
 
-Trigger `project_user_requires_internal_role`: la membresía debe ser `admin` o `member` (nunca `client`). Como `task_user` referencia a `project_user`, esto garantiza RN-18 en cascada (sección 6).
+Trigger `project_user_requires_internal_role`: la membresía debe ser `admin` o `member` (nunca `client`), o el usuario debe ser el dueño de la cuenta del Workspace (que no tiene fila en `workspace_user` y se suma al equipo al tomar una Tarea). Como `task_user` referencia a `project_user`, esto garantiza RN-18 en cascada (sección 6). Trigger `workspace_user_leaves_project_teams`: al borrar una membresía del Workspace se borran sus filas de `project_user` (y, en cascada, sus asignaciones).
 
 ### 5.9 `project_statuses`
 | Columna | Tipo | Null | Nota |
@@ -581,7 +581,7 @@ Proyecto que un usuario ocultó en su Pizarra. No cambia el tablero de los demá
 | RN-07 / A-06 Término ≥ inicio | `CHECK tasks_ends_on_after_starts_on` | validación del Form object |
 | RN-08 / RN-09 Historial | tablas `*_activities` con trigger que rechaza `update`/`delete` | observers/acciones escriben el evento |
 | RN-17 / A-11 Un nivel de subtareas | FK `(parent_id, project_id)` + trigger `tasks_enforce_single_level_subtask` | — |
-| RN-18 / A-12 Nunca asignar a un usuario cliente | cadena `task_user → project_user → workspace_user` + trigger de rol en `project_user` | — |
+| RN-18 / A-12 Nunca asignar a un usuario cliente | cadena `task_user → project_user` + trigger de rol en `project_user` | — |
 | RN-21 Admin/miembro ven solo sus Proyectos | `project_user` | Policies |
 | RN-22 Valor inicial | índice único parcial: un `is_initial` activo por Proyecto | al crear Tarea se toman los iniciales |
 | RN-23 Miembro edita solo sus Tareas | `task_user` | `TaskPolicy::update` |
@@ -729,7 +729,7 @@ Las migraciones de dominio se reescribieron (no hay datos de producción); `migr
 | `2026_11_09_220702_create_workspaces_table` | `workspaces`, `workspace_user` + `workspace_user_guard_role_change` |
 | `2026_11_09_220704_create_clients_table` | `clients`, `client_user` + `client_user_requires_client_role` |
 | `2026_11_09_220712_add_workspace_foreign_keys_to_permission_tables` | sin cambios (spatie `team_id → workspaces`) |
-| `2026_11_10_000437_create_projects_table` | `projects` (con prioridad, término, pausa y orden de la Pizarra), `project_user`, `board_project_hides` + `project_user_requires_internal_role` |
+| `2026_11_10_000437_create_projects_table` | `projects` (con prioridad, término, pausa y orden de la Pizarra), `project_user`, `board_project_hides` + `project_user_requires_internal_role`, `workspace_user_leaves_project_teams` |
 | `2026_11_10_000439_create_project_configuration_tables` | `project_statuses`, `project_priorities`, `task_labels` + `protect_initial_workflow_value` |
 | `2026_11_10_000440_create_tasks_table` | `tasks` (FK compuestas, `search_vector`, índices de kanban/listado/calendario/búsqueda), `task_user`, `task_task_label`, `task_comments` (hilos de un nivel y `thread`), `task_comment_mentions`, `task_followers`, `task_attachments`, `task_activities` + `tasks_enforce_single_level_subtask`, `tasks_apply_workflow`, `task_comments_enforce_single_level_thread`, `task_comments_reply_keeps_thread`, append-only |
 | `2026_11_10_000441_create_wiki_tables` | `wiki_labels`, `pages` (con `search_vector`), `page_wiki_label`, `page_files`, `page_comments`, `page_comment_mentions`, `page_followers`, `client_page`, `page_activities` + `pages_enforce_same_wiki_parent` (incluye ciclos), triggers de hilos de comentarios, append-only |

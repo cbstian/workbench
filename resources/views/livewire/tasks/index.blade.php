@@ -51,7 +51,7 @@
 
         @if ($view === 'kanban')
             {{-- Kanban: one column per status category, drag to move --}}
-            <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto px-1 pb-2">
+            <div class="scrollbar-subtle -mx-1 flex gap-3 overflow-x-auto overscroll-x-contain px-1 pb-2">
                 @foreach ($this->shownCategories as $category)
                     @php($columnTasks = $this->tasks->filter(fn ($task) => $task->status->category === $category))
                     <section wire:key="column-{{ $category->value }}" class="flex w-72 shrink-0 flex-col rounded-lg bg-surface-muted p-2" aria-label="{{ $category->label() }}">
@@ -64,17 +64,18 @@
                             class="flex min-h-16 flex-1 flex-col gap-2">
                             @foreach ($columnTasks as $task)
                                 <li wire:key="card-{{ $task->id }}" wire:sort:item="{{ $task->id }}"
-                                    class="cursor-grab rounded-md border border-line bg-surface p-2.5 shadow-xs active:cursor-grabbing">
+                                    x-on:click="$dispatch('task-panel-open', { task: @js($task->uuid) })"
+                                    class="cursor-pointer rounded-md border border-line bg-surface p-2.5 shadow-xs transition-colors hover:border-line-strong active:cursor-grabbing">
                                     <div class="mb-1 flex items-center gap-2 text-xs">
-                                        <a href="{{ route('projects.show', $task->project) }}" wire:navigate
+                                        <a href="{{ route('projects.show', $task->project) }}" wire:navigate x-on:click.stop
                                            class="min-w-0 flex-1 truncate text-ink-muted hover:text-ink hover:underline">{{ $task->project->icon }} {{ $task->project->name }}</a>
                                         <x-app.color-tag :color="$task->status->color" :text="$task->status->name" />
                                     </div>
 
-                                    <a href="{{ route('tasks.show', $task) }}" wire:navigate
-                                       @class(['block text-sm hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
+                                    <x-app.task-link :task="$task"
+                                                     @class(['block text-sm hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         {{ $task->name }}
-                                    </a>
+                                    </x-app.task-link>
 
                                     @if ($task->labels->isNotEmpty())
                                         <div class="mt-2 flex flex-wrap gap-1">
@@ -126,10 +127,10 @@
                             @foreach ($this->listTasks as $task)
                                 <tr wire:key="row-{{ $task->id }}" class="hover:bg-hover">
                                     <td class="max-w-sm px-4 py-2.5">
-                                        <a href="{{ route('tasks.show', $task) }}" wire:navigate
-                                           @class(['block truncate hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
+                                        <x-app.task-link :task="$task"
+                                                         @class(['block truncate hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                             {{ $task->name }}
-                                        </a>
+                                        </x-app.task-link>
                                         @if ($task->subtasks_count > 0)
                                             <span class="text-xs text-ink-subtle">{{ $task->closed_subtasks_count }}/{{ $task->subtasks_count }} subtareas</span>
                                         @endif
@@ -216,7 +217,7 @@
                                     @endforeach
 
                                     @foreach ($day['tasks']->take(4) as $task)
-                                        <a href="{{ route('tasks.show', $task) }}" wire:navigate wire:key="cal-{{ $day['date']->format('md') }}-{{ $task->id }}"
+                                        <x-app.task-link :task="$task" wire:key="cal-{{ $day['date']->format('md') }}-{{ $task->id }}"
                                            title="{{ $task->project->name }} · {{ $task->name }}"
                                            @class(['flex items-center gap-1 truncate rounded border border-line bg-surface px-1.5 py-0.5 text-xs hover:bg-hover', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                             <span class="size-1.5 shrink-0 rounded-full bg-ink-subtle" @if ($task->status->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
@@ -224,7 +225,7 @@
                                                 <span class="shrink-0">{{ $task->project->icon }}</span>
                                             @endif
                                             <span class="truncate">{{ $task->name }}</span>
-                                        </a>
+                                        </x-app.task-link>
                                     @endforeach
 
                                     @if ($day['tasks']->count() > 4)
@@ -238,4 +239,6 @@
             </div>
         @endif
     </div>
+
+    <livewire:tasks.task-panel wire:key="tasks-task-panel" />
 </x-ui.page>

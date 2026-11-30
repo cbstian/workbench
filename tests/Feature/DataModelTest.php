@@ -178,6 +178,27 @@ it('rejects a project team member who is not in the workspace', function () {
     expectSqlState(fn () => $project->members()->attach($outsider), '23514');
 });
 
+it('lets the account owner join a project team, but not the owner of another account', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    [$otherOwner] = superAdminWithWorkspace();
+
+    $project->members()->attach($owner);
+
+    expect($owner->isOnTeamOf($project))->toBeTrue();
+    expectSqlState(fn () => $project->members()->attach($otherOwner), '23514');
+});
+
+it('takes a user who leaves the workspace off its project teams', function () {
+    $project = Project::factory()->create();
+    $member = User::factory()->memberOf($project->workspace)->create();
+    $project->members()->attach($member);
+
+    $project->workspace->members()->detach($member);
+
+    expect($member->isOnTeamOf($project))->toBeFalse();
+});
+
 it('rejects assigning a task to a user outside the project team', function () {
     $task = Task::factory()->create();
     $member = User::factory()->memberOf($task->project->workspace)->create();

@@ -15,7 +15,8 @@ use InvalidArgumentException;
  *
  * Without an explicit status or priority the task takes the project's initial
  * values (RN-22); it goes last in its list and its creation is recorded in its
- * history (RN-08), and in the parent's history for a subtask.
+ * history (RN-08), and in the parent's history for a subtask. A creator who
+ * assigns the task to themself joins the project team if they were not on it.
  */
 class CreateTask
 {
@@ -48,6 +49,10 @@ class CreateTask
                 'position' => $position,
                 'created_by_id' => $actor->id,
             ]);
+
+            if (in_array($actor->id, $assigneeIds, true) && ! $actor->isOnTeamOf($project)) {
+                $project->members()->attach($actor->id, ['created_by_id' => $actor->id]);
+            }
 
             if ($assigneeIds !== []) {
                 $task->assignees()->attach(array_fill_keys($assigneeIds, ['assigned_by_id' => $actor->id]));

@@ -124,7 +124,7 @@ it('offers the new task button on the projects of the user team', function () {
     $project->members()->attach($member);
     Project::factory()->for($workspace)->create();
 
-    $board = Livewire::actingAs($member)->test(Index::class)->assertSee('board-task-create', false);
+    $board = Livewire::actingAs($member)->test(Index::class)->assertSee('task-panel-create', false);
 
     expect($board->instance()->creatableProjectIds)->toBe([$project->id => true]);
 });

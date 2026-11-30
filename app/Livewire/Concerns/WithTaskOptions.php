@@ -3,6 +3,8 @@
 namespace App\Livewire\Concerns;
 
 use App\Models\Project;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Livewire\Attributes\Computed;
 
 /**
@@ -15,6 +17,15 @@ trait WithTaskOptions
      * Project whose options are listed.
      */
     abstract protected function taskOptionsProject(): Project;
+
+    /**
+     * User offered as assignee even when not on the team yet: the creator of
+     * a new task, who joins the team on saving it.
+     */
+    protected function taskOptionsCreator(): ?int
+    {
+        return null;
+    }
 
     /**
      * @return list<array{label: string, value: int}>
@@ -39,15 +50,23 @@ trait WithTaskOptions
     }
 
     /**
-     * Project team: the only users a task can be assigned to (RN-18).
+     * Project team: the only users a task can be assigned to (RN-18), plus
+     * the creator of a new task (taskOptionsCreator).
      *
      * @return list<array{label: string, value: int}>
      */
     #[Computed]
     public function assigneeOptions(): array
     {
-        return $this->taskOptionsProject()->members()->orderBy('name')->get(['users.id', 'users.name'])
-            ->map(fn ($user): array => ['label' => $user->name, 'value' => $user->id])
+        $creatorId = $this->taskOptionsCreator();
+
+        return User::query()
+            ->where(fn (Builder $query) => $query
+                ->whereHas('projects', fn (Builder $projects) => $projects->whereKey($this->taskOptionsProject()->id))
+                ->when($creatorId !== null, fn (Builder $query) => $query->orWhereKey($creatorId)))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (User $user): array => ['label' => $user->name, 'value' => $user->id])
             ->all();
     }
 

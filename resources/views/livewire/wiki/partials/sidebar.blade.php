@@ -11,7 +11,7 @@
     @if ($this->tree === [])
         <p class="px-2 text-sm text-ink-muted">Sin páginas todavía.</p>
     @else
-        <div class="scrollbar-subtle max-h-[70vh] overflow-y-auto pr-1">
+        <div class="scrollbar-subtle max-h-[70vh] overscroll-contain overflow-y-auto pr-1">
             <x-wiki.tree :nodes="$this->tree" :active-id="$activeId ?? null" />
         </div>
     @endif

@@ -70,6 +70,14 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 - La vista y los filtros se guardan por usuario y proyecto en `project_task_views` en cada cambio; el mes del calendario y el orden del listado no se recuerdan.
 - Kanban: arrastrar con `wire:sort` (grupo `tasks`, id de grupo = estado). `App\Actions\Tasks\MoveTask` cambia estado y posición (huecos de 1024, rebalanceo si los vecinos son contiguos) y registra `status_changed`. Si el usuario no puede editar la tarea, se avisa y no se mueve.
 
+### Panel de tarea
+
+- `App\Livewire\Tasks\TaskPanel` es el único lugar donde se crea o abre una Tarea desde una vista: tareas del Proyecto (kanban, listado, calendario), `/tareas` y la Pizarra. Es un `<x-slide>` que entra desde el borde derecho, con `TaskForm` y `tasks.partials.fields`, adjuntos y conversaciones; abierta, ofrece Completar/Reabrir, Eliminar y «Abrir página completa».
+- Cada vista lo incluye una vez (`<livewire:tasks.task-panel />`) y lo abre con eventos del navegador: `task-panel-create` (`project`, y opcionalmente `status` para una columna del kanban o `date` para una celda de la Pizarra) y `task-panel-open` (`task`). Es un componente aparte para que abrirlo no vuelva a dibujar la vista; tras un cambio despacha `tasks-changed` y la vista recarga sus Tareas.
+- Los enlaces a una Tarea usan `<x-app.task-link :task="$task">`: abre el panel con un clic, pero conserva el `href` a `tasks.show`, de modo que Ctrl/Cmd-clic, el clic central y «copiar enlace» siguen llevando a la página propia de la Tarea, que sigue siendo su dirección canónica (notificaciones, menciones, MCP).
+- Una Tarea nueva trae como asignado a quien la crea (también al agregar una subtarea). Si no estaba en el equipo —solo puede pasar con el dueño de la cuenta— `CreateTask` lo suma al equipo al guardar.
+- Los contenedores con scroll horizontal (kanban) usan `overscroll-x-contain`, no `overscroll-contain`: así la rueda vertical sobre las tarjetas sigue desplazando la página. `scrollbar-subtle` no fija `overscroll-behavior`.
+
 ### Inicio
 
 - `App\Livewire\Dashboard` (`/dashboard`) resume el trabajo abierto de los Proyectos que el usuario puede abrir, sin los que están en pausa: cifras (Atrasadas, Para hoy, Próximos 7 días, Sin fecha de término) que llevan a `/tareas` filtrado, listas «Atrasadas» y «Para hoy», «Requiere atención» y la agenda de los próximos 7 días agrupada por día.
@@ -81,13 +89,14 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 
 ### Pizarra (E11)
 
-- `App\Livewire\Board\Index` (`/pizarra`, junto a Inicio, habilidad `view-projects`) es la pizarra del Workspace: filas de Proyectos y columnas de la semana (lunes a viernes; «Fin de semana» suma sábado y domingo). Pensada para un monitor vertical: columna de Proyecto fija, días en un contenedor con scroll, columna de hoy con `bg-today`.
+- `App\Livewire\Board\Index` (`/pizarra`, junto a Inicio, habilidad `view-projects`) es la pizarra del Workspace: filas de Proyectos y columnas de la semana (lunes a viernes; «Fin de semana» suma sábado y domingo). Pensada para un monitor vertical: columna de Proyecto fija, días en un contenedor con scroll, columna de hoy con `bg-today` y bordes `border-today-line`.
 - Columna de Proyecto (`w-56`): punto de prioridad y nombre (hasta dos líneas) arriba; término y avisos debajo; al pie, Tareas vencidas y Pausar/Ocultar. El asa para reordenar vive en el margen izquierdo y solo aparece al pasar el mouse, sin quitar ancho al nombre.
 - «Sin distracciones» (`enfoque` en la URL) cubre toda la ventana con la tabla: oculta barra lateral, encabezado, filtros y leyenda, deja la navegación de semanas y ofrece «Pantalla completa» del navegador. Esc o «Salir» vuelven a la vista normal; los filtros activos se mantienen.
 - La semana (`semana`) y los filtros (`fin_de_semana`, `sin_pausados`, `vencidos`, `sin_tareas`, `q`) van en la URL. La página se refresca con `wire:poll.visible` cada 60 segundos.
 - Cada celda lista las Tareas y subtareas (abiertas y cerradas) cuyas fechas cubren ese día: una Tarea de lunes a miércoles aparece en los tres días; con una sola fecha, solo ese día; sin fechas no aparece. Borde izquierdo con el color del estado, punto con el color de la prioridad, «‹ ›» si sigue otro día, cerrada atenuada y vencida marcada. Se traen con una consulta acotada a la semana (`Task::coveringDays`, índice `tasks_calendar_index`).
 - Prioridad, pausa y orden de filas son compartidos (ver `docs/permisos.md`). Ocultar un Proyecto es personal. El punto en una celda pasada o de hoy indica que no hay Tareas abiertas ese día; «Sin tareas hoy» filtra esos Proyectos.
-- Una celda vacía (o el «+») abre el modal de nueva Tarea con ese día como inicio y término; clic en una Tarea la abre en el mismo modal para editarla, completarla o enviarla a la papelera. El modal es un componente aparte (`App\Livewire\Board\TaskModal`, con `TaskForm` y `tasks.partials.fields`) para que abrirlo no vuelva a dibujar la tabla; al guardar avisa con `board-tasks-changed`.
+- Una celda vacía (o el «+») abre el panel de nueva Tarea (`TaskPanel`) con ese día como inicio y término; clic en una Tarea la abre en el mismo panel. En «Sin distracciones», Esc cierra primero el panel.
+- La columna de hoy usa `bg-today` y bordes `border-today-line` (token `--wb-today-line`), para que sus líneas se distingan del tinte.
 
 ### Tareas de todos los proyectos
 
