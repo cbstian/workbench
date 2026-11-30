@@ -151,3 +151,24 @@ it('manages task labels', function () {
     $component->call('delete', $label->id);
     expect($label->fresh()->trashed())->toBeTrue();
 });
+
+it('trashes the project and leaves for the projects page without asking the old page for anything', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create(['name' => 'Proyecto desechable']);
+
+    // Bug: dispatching `projects-changed` made the sidebar send a request from
+    // this page, whose route binds the trashed project, and get a 404 screen.
+    Livewire::actingAs($owner)
+        ->test(Settings::class, ['project' => $project])
+        ->call('delete')
+        ->assertNotDispatched('projects-changed')
+        ->assertRedirect(route('projects.index'));
+
+    expect(Project::withTrashed()->find($project->id)->trashed())->toBeTrue();
+
+    $this->actingAs($owner)->get(route('projects.settings', $project))->assertNotFound();
+
+    $this->actingAs($owner)->get(route('projects.index'))
+        ->assertOk()
+        ->assertDontSeeText('Proyecto desechable');
+});

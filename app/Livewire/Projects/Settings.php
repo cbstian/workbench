@@ -152,7 +152,11 @@ class Settings extends Component
 
         $this->project->delete();
 
-        $this->dispatch('projects-changed');
+        // No `projects-changed` here: the sidebar would answer it with a request
+        // made from this page, whose route binds the project just trashed, and
+        // get a 404 that Livewire shows as an error screen. The projects page we
+        // navigate to renders a fresh sidebar without it.
+        $this->skipRender();
         $this->toast()->success('Proyecto enviado a la papelera')->flash()->send();
         $this->redirectRoute('projects.index', navigate: true);
     }
