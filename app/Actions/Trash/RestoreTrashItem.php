@@ -79,17 +79,22 @@ class RestoreTrashItem
 
         $this->ensureParentIsActive($model);
 
-        try {
-            DB::transaction(fn () => $model->restore());
-        } catch (QueryException $exception) {
-            $column = self::NAME_COLUMNS[$item->type] ?? null;
+        $column = self::NAME_COLUMNS[$item->type] ?? null;
+        $originalName = $column !== null ? (string) $model->getAttribute($column) : '';
 
-            if ($exception->getCode() !== '23505' || $column === null) {
-                throw $exception;
+        for ($attempt = 1; ; $attempt++) {
+            try {
+                DB::transaction(fn () => $model->restore());
+
+                break;
+            } catch (QueryException $exception) {
+                if ($exception->getCode() !== '23505' || $column === null || $attempt > 20) {
+                    throw $exception;
+                }
+
+                $suffix = $attempt === 1 ? self::RESTORED_SUFFIX : ' (restaurado '.$attempt.')';
+                $model->setAttribute($column, mb_substr($originalName, 0, 64 - mb_strlen($suffix)).$suffix);
             }
-
-            $model->setAttribute($column, mb_substr($model->getAttribute($column), 0, 64 - mb_strlen(self::RESTORED_SUFFIX)).self::RESTORED_SUFFIX);
-            DB::transaction(fn () => $model->restore());
         }
 
         if ($model instanceof Task) {
@@ -105,16 +110,27 @@ class RestoreTrashItem
 
     private function ensureParentIsActive(Model $model): void
     {
-        if (! $model instanceof Task && ! $model instanceof Page) {
-            return;
+        $containers = [
+            'task_id' => Task::class,
+            'page_id' => Page::class,
+        ];
+
+        if (! $model instanceof Project) {
+            $containers['project_id'] = Project::class;
         }
 
-        $parentId = $model->getAttribute('parent_id');
+        if ($model instanceof Task || $model instanceof Page || $model instanceof TaskComment || $model instanceof PageComment) {
+            $containers['parent_id'] = $model::class;
+        }
 
-        if ($parentId !== null && $model::onlyTrashed()->whereKey($parentId)->exists()) {
-            throw ValidationException::withMessages([
-                'item' => 'Restaura primero el elemento padre, que también está en la papelera.',
-            ]);
+        foreach ($containers as $attribute => $containerClass) {
+            $containerId = $model->getAttribute($attribute);
+
+            if ($containerId !== null && $containerClass::onlyTrashed()->whereKey($containerId)->exists()) {
+                throw ValidationException::withMessages([
+                    'item' => 'Restaura primero el elemento que lo contiene, que también está en la papelera.',
+                ]);
+            }
         }
     }
 }

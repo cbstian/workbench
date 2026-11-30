@@ -130,6 +130,8 @@ it('creates a planned note, a done note, and marks one done', function () {
         ->assertReturned(false)
         ->call('addEntry', $project->uuid, '2026-11-24', str_repeat('a', 81), false, '')
         ->assertReturned(false)
+        ->call('addEntry', $project->uuid, 'no-es-fecha', 'API', false, '')
+        ->assertReturned(false)
         ->call('addEntry', $project->uuid, '2026-11-23', 'Backup', true, '')
         ->assertReturned(true);
 

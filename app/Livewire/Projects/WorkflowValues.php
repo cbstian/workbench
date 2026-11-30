@@ -158,7 +158,7 @@ class WorkflowValues extends Component
         });
 
         unset($this->values);
-        $this->toast()->success("«{$value->name}» es ahora el valor inicial")->send();
+        $this->toast()->success('«'.e($value->name).'» es ahora el valor inicial')->send();
     }
 
     /**
@@ -200,7 +200,7 @@ class WorkflowValues extends Component
         $initialName = $this->values->firstWhere('is_initial', true)?->name;
 
         $this->dialog()
-            ->question("¿Eliminar «{$value->name}»?", "Las tareas que lo usan pasan a «{$initialName}», el valor inicial del proyecto.")
+            ->question('¿Eliminar «'.e($value->name).'»?', 'Las tareas que lo usan pasan a «'.e($initialName).'», el valor inicial del proyecto.')
             ->confirm('Eliminar', 'delete', $id)
             ->cancel('Cancelar')
             ->send();

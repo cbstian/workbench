@@ -222,7 +222,7 @@ class Index extends Component
         $project = $this->findProject($uuid);
 
         $this->dialog()
-            ->question("¿Enviar «{$project->name}» a la papelera?", 'Sus tareas y su wiki quedan ocultas hasta que lo restaures.')
+            ->question('¿Enviar «'.e($project->name).'» a la papelera?', 'Sus tareas y su wiki quedan ocultas hasta que lo restaures.')
             ->confirm('Enviar a la papelera', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();

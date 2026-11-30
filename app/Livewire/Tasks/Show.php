@@ -121,7 +121,7 @@ class Show extends Component
     public function confirmDelete(): void
     {
         $this->dialog()
-            ->question("¿Enviar «{$this->task->name}» a la papelera?", $this->task->parent_id === null
+            ->question('¿Enviar «'.e($this->task->name).'» a la papelera?', $this->task->parent_id === null
                 ? 'Sus subtareas se ocultan con ella. Puedes restaurarla desde la papelera.'
                 : 'Puedes restaurarla desde la papelera.')
             ->confirm('Enviar a la papelera', 'delete')

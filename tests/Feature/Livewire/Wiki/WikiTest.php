@@ -117,6 +117,7 @@ it('moves a page but never under itself or its subpages', function () {
     $parent = Page::factory()->create(['workspace_id' => $workspace->id, 'title' => 'Padre']);
     $child = Page::factory()->create(['workspace_id' => $workspace->id, 'parent_id' => $parent->id, 'title' => 'Hija']);
     $other = Page::factory()->create(['workspace_id' => $workspace->id, 'title' => 'Otra']);
+    $sibling = Page::factory()->create(['workspace_id' => $workspace->id, 'parent_id' => $other->id, 'title' => 'Hermana', 'position' => 999_999]);
 
     Livewire::actingAs($owner)->test(PageShow::class, ['page' => $parent])
         ->call('startEditing')
@@ -131,6 +132,7 @@ it('moves a page but never under itself or its subpages', function () {
         ->assertHasNoErrors();
 
     expect($parent->fresh()->parent_id)->toBe($other->id)
+        ->and($parent->fresh()->position)->toBeGreaterThan($sibling->position)
         ->and($parent->activities()->where('event', 'moved')->sole()->description())->toBe('movió la página a «Otra»');
 });
 

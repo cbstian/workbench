@@ -119,7 +119,7 @@ class Index extends Component
         $workspace = $this->findWorkspace($uuid);
 
         $this->dialog()
-            ->question("¿Enviar «{$workspace->name}» a la papelera?", 'Sus clientes, proyectos y wiki quedan ocultos hasta que lo restaures.')
+            ->question('¿Enviar «'.e($workspace->name).'» a la papelera?', 'Sus clientes, proyectos y wiki quedan ocultos hasta que lo restaures.')
             ->confirm('Enviar a la papelera', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();

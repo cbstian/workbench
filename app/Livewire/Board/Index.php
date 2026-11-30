@@ -187,7 +187,7 @@ class Index extends Component
         $this->authorize('delete', $entry);
 
         $this->dialog()
-            ->question('¿Eliminar la nota?', '«'.$entry->body.'» se quita de la pizarra.')
+            ->question('¿Eliminar la nota?', '«'.e($entry->body).'» se quita de la pizarra.')
             ->confirm('Eliminar', 'deleteEntry', $uuid)
             ->cancel('Cancelar')
             ->send();
@@ -567,7 +567,11 @@ class Index extends Component
 
     private function day(string $date): ?Carbon
     {
-        $day = Carbon::createFromFormat('Y-m-d', $date);
+        try {
+            $day = Carbon::createFromFormat('Y-m-d', $date);
+        } catch (InvalidFormatException) {
+            return null;
+        }
 
         if (! $day instanceof Carbon || $day->format('Y-m-d') !== $date) {
             return null;

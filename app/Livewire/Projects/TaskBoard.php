@@ -353,7 +353,7 @@ class TaskBoard extends Component
 
         $this->showTaskForm = false;
         unset($this->tasks);
-        $this->toast()->success('Tarea creada', "«{$task->name}» quedó en {$task->status->name}".match ($attached) {
+        $this->toast()->success('Tarea creada', '«'.e($task->name).'» quedó en '.e($task->status->name).match ($attached) {
             0 => '.',
             1 => ', con 1 adjunto.',
             default => ", con {$attached} adjuntos.",

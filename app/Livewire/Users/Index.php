@@ -243,8 +243,8 @@ class Index extends Component
             : ['deactivated_at' => null, 'deactivated_by_id' => null])->save();
 
         $user->deactivated_at === null
-            ? $this->toast()->success('Acceso reactivado', "{$user->name} puede volver a entrar.")->send()
-            : $this->toast()->success('Acceso desactivado', "{$user->name} ya no puede entrar. Sus datos se conservan.")->send();
+            ? $this->toast()->success('Acceso reactivado', e($user->name).' puede volver a entrar.')->send()
+            : $this->toast()->success('Acceso desactivado', e($user->name).' ya no puede entrar. Sus datos se conservan.')->send();
 
         $this->refreshLists();
     }
@@ -267,7 +267,7 @@ class Index extends Component
         $user = $this->findMember($uuid);
 
         $this->dialog()
-            ->question("¿Quitar a {$user->name} de {$this->workspace->name}?", 'Pierde el acceso a este espacio, a sus proyectos y a sus asignaciones. Su usuario sigue existiendo.')
+            ->question('¿Quitar a '.e($user->name).' de '.e($this->workspace->name).'?', 'Pierde el acceso a este espacio, a sus proyectos y a sus asignaciones. Su usuario sigue existiendo.')
             ->confirm('Quitar del espacio', 'remove', $uuid)
             ->cancel('Cancelar')
             ->send();
@@ -289,7 +289,7 @@ class Index extends Component
         $user = $this->findMember($uuid);
 
         $this->dialog()
-            ->question("¿Eliminar a {$user->name}?", 'No podrá entrar a ningún espacio. El borrado es lógico: su información se conserva y puedes restaurarlo.')
+            ->question('¿Eliminar a '.e($user->name).'?', 'No podrá entrar a ningún espacio. El borrado es lógico: su información se conserva y puedes restaurarlo.')
             ->confirm('Eliminar usuario', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();

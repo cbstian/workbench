@@ -115,7 +115,7 @@ class Index extends Component
             $this->dispatch('projects-changed');
         }
 
-        $renamed = str_ends_with((string) ($restored->getAttribute('name') ?? ''), RestoreTrashItem::RESTORED_SUFFIX);
+        $renamed = $restored->wasChanged('name');
 
         $this->toast()->success(
             self::TYPE_LABELS[$item->type].' restaurado',

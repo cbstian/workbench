@@ -111,7 +111,7 @@ class Settings extends Component
         abort_if($member === null, 404);
 
         $this->dialog()
-            ->question("¿Quitar a {$member->name} del equipo?", 'Deja de ver el proyecto y se quita de las tareas que tenía asignadas.')
+            ->question('¿Quitar a '.e($member->name).' del equipo?', 'Deja de ver el proyecto y se quita de las tareas que tenía asignadas.')
             ->confirm('Quitar del equipo', 'removeMember', $userId)
             ->cancel('Cancelar')
             ->send();
@@ -130,7 +130,7 @@ class Settings extends Component
     public function confirmDelete(): void
     {
         $this->dialog()
-            ->question("¿Enviar «{$this->project->name}» a la papelera?", 'Sus tareas y su wiki quedan ocultas hasta que lo restaures.')
+            ->question('¿Enviar «'.e($this->project->name).'» a la papelera?', 'Sus tareas y su wiki quedan ocultas hasta que lo restaures.')
             ->confirm('Enviar a la papelera', 'delete')
             ->cancel('Cancelar')
             ->send();

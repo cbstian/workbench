@@ -373,7 +373,7 @@ class Dashboard extends Component
             return;
         }
 
-        $this->toast()->success('Tarea completada', $task->name)->send();
+        $this->toast()->success('Tarea completada', e($task->name))->send();
     }
 
     public function render(): View

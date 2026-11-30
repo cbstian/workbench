@@ -39,6 +39,7 @@ BACKUP_NAME=workbench             # carpeta dentro del bucket; usar otro valor e
 BACKUP_S3_REGION=us-east-005      # región de la cuenta Backblaze
 BACKUP_S3_ENDPOINT=https://s3.us-east-005.backblazeb2.com
 DB_DUMP_BINARY_PATH=              # carpeta de pg_dump si no está en el PATH o hay otra versión (p. ej. /usr/lib/postgresql/17/bin)
+DB_TIMEZONE=                      # zona horaria de la sesión PostgreSQL; por defecto APP_TIMEZONE
 ```
 
 ## Programación
@@ -104,12 +105,15 @@ php artisan backup:monitor                      # chequeo de salud manual
    cp -a /tmp/restore/storage/app/public/.  storage/app/public/
    ```
 
-6. Restaurar la base de datos en una base **vacía**:
+6. Restaurar la base de datos en una base **vacía**, creada con el usuario que usará la app (el respaldo no trae dueños ni permisos, así que el usuario puede llamarse distinto al del servidor anterior). Basta con que sea dueño de la base: las extensiones `btree_gist`, `pg_trgm` y `unaccent` son de confianza desde PostgreSQL 13 y las crea el propio respaldo (vienen en `postgresql-contrib`, incluido por defecto en Debian/Ubuntu):
 
    ```bash
-   createdb workbench
-   gunzip -c /tmp/restore/db-dumps/postgresql-workbench.sql.gz | psql -d workbench
+   sudo -u postgres createuser --pwprompt <usuario_app>   # si aún no existe
+   sudo -u postgres createdb -O <usuario_app> workbench
+   gunzip -c /tmp/restore/db-dumps/postgresql-workbench.sql.gz | psql -U <usuario_app> -d workbench -v ON_ERROR_STOP=1 --single-transaction
    ```
+
+   Con `ON_ERROR_STOP` y `--single-transaction`, si algo falla no queda una base a medias: se corrige y se vuelve a correr.
 
 7. Terminar:
 

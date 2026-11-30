@@ -4,6 +4,7 @@ use App\Enums\WorkspaceRole;
 use App\Livewire\Trash\Index;
 use App\Models\Client;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -46,6 +47,36 @@ it('renames a restored element whose name was taken meanwhile', function () {
     Livewire::actingAs($owner)->test(Index::class)->call('restore', 'client', $deleted->id);
 
     expect($deleted->fresh())->trashed()->toBeFalse()->name->toBe('Casa Mora (restaurado)');
+});
+
+it('numbers the suffix when the restored name is also taken', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $first = Client::factory()->for($workspace)->create(['name' => 'Casa Mora']);
+    $first->delete();
+    $second = Client::factory()->for($workspace)->create(['name' => 'Casa Mora']);
+    $second->delete();
+    Client::factory()->for($workspace)->create(['name' => 'Casa Mora']);
+
+    $component = Livewire::actingAs($owner)->test(Index::class);
+    $component->call('restore', 'client', $first->id);
+    $component->call('restore', 'client', $second->id);
+
+    expect($first->fresh()->name)->toBe('Casa Mora (restaurado)')
+        ->and($second->fresh())->trashed()->toBeFalse()->name->toBe('Casa Mora (restaurado 2)');
+});
+
+it('asks to restore the project first before one of its tasks', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $task = Task::factory()->for($project)->create();
+    $task->delete();
+    $project->delete();
+
+    Livewire::actingAs($owner)->test(Index::class)
+        ->call('restore', 'task', $task->id)
+        ->assertHasErrors('item');
+
+    expect($task->fresh()->trashed())->toBeTrue();
 });
 
 it('cannot restore elements of another workspace', function () {

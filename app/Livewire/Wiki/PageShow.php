@@ -240,7 +240,7 @@ class PageShow extends Component
     public function confirmDelete(): void
     {
         $this->dialog()
-            ->question("¿Enviar «{$this->page->title}» a la papelera?", 'Sus subpáginas se ocultan con ella. Puedes restaurarla desde la papelera.')
+            ->question('¿Enviar «'.e($this->page->title).'» a la papelera?', 'Sus subpáginas se ocultan con ella. Puedes restaurarla desde la papelera.')
             ->confirm('Enviar a la papelera', 'delete')
             ->cancel('Cancelar')
             ->send();

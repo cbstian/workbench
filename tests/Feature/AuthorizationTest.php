@@ -4,6 +4,7 @@ use App\Actions\Authorization\SyncRolePermissions;
 use App\Enums\Permission;
 use App\Enums\WorkspaceRole;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use App\Models\Workspace;
 use Spatie\Permission\Models\Role;
@@ -58,4 +59,21 @@ it('lets the super admin of one account be a plain member elsewhere', function (
     expect($owner->can('view', $project))->toBeTrue()
         ->and($owner->can('configure', $project))->toBeFalse()
         ->and($owner->can('delete', $project))->toBeFalse();
+});
+
+it('denies projects and tasks of a trashed workspace instead of failing', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create();
+    $project = Project::factory()->for($workspace)->create();
+    $project->members()->attach($member);
+    $task = Task::factory()->for($project)->create();
+
+    $workspace->delete();
+    $project = $project->fresh();
+    $task = $task->fresh();
+
+    expect($owner->can('view', $project))->toBeFalse()
+        ->and($member->can('view', $project))->toBeFalse()
+        ->and($owner->can('view', $task))->toBeFalse()
+        ->and($member->can('update', $task))->toBeFalse();
 });

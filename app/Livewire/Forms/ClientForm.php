@@ -5,8 +5,8 @@ namespace App\Livewire\Forms;
 use App\Models\Client;
 use App\Models\User;
 use App\Models\Workspace;
+use Closure;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Validation\Rule;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Form;
 
@@ -62,14 +62,21 @@ class ClientForm extends Form
                 'required',
                 'string',
                 'max:255',
-                Rule::unique(Client::class)
-                    ->where('workspace_id', $this->workspace?->id)
-                    ->whereNull('deleted_at')
-                    ->ignore($this->client?->id),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $taken = Client::query()
+                        ->where('workspace_id', $this->workspace?->id)
+                        ->whereRaw('lower(name) = ?', [mb_strtolower(trim((string) $value))])
+                        ->when($this->client !== null, fn ($query) => $query->whereKeyNot($this->client->id))
+                        ->exists();
+
+                    if ($taken) {
+                        $fail(__('validation.unique', ['attribute' => 'nombre']));
+                    }
+                },
             ],
             'description' => ['nullable', 'string', 'max:2000'],
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
-            'logo' => ['nullable', 'image', 'max:2048'],
+            'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
         ];
     }
 
@@ -141,7 +148,7 @@ class ClientForm extends Form
         $previous = $client->logo_path;
         $path = $this->logo->storeAs(
             "workspaces/{$client->workspace->uuid}/clients/{$client->uuid}",
-            'logo-'.now()->timestamp.'.'.$this->logo->getClientOriginalExtension(),
+            'logo-'.now()->timestamp.'.'.$this->logo->extension(),
             self::LOGO_DISK,
         );
 

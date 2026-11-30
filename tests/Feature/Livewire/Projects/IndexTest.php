@@ -144,3 +144,14 @@ it('sends a project to the trash', function () {
     expect($project->fresh()->trashed())->toBeTrue()
         ->and($project->fresh()->deleted_by_id)->toBe($owner->id);
 });
+
+it('escapes the project name in the trash confirmation dialog', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create(['name' => '<img src=x onerror=alert(1)>']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->call('confirmDelete', $project->uuid)
+        ->assertDispatched('ts-ui:dialog', fn (string $event, array $params): bool => str_contains($params['title'], '&lt;img')
+            && ! str_contains($params['title'], '<img'));
+});

@@ -43,6 +43,15 @@ class UpdatePage
             $oldLength = mb_strlen((string) $page->getOriginal('body'));
             $moved = $page->isDirty('parent_id');
 
+            if ($moved) {
+                $page->position = (int) Page::withTrashed()
+                    ->where('workspace_id', $page->workspace_id)
+                    ->where('project_id', $page->project_id)
+                    ->where('parent_id', $page->parent_id)
+                    ->whereKeyNot($page->id)
+                    ->max('position') + 1024;
+            }
+
             $page->save();
 
             if ($changes !== []) {

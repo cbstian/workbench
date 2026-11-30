@@ -49,17 +49,19 @@ it('creates a client with name, description, logo and color (F-03)', function ()
     Storage::disk('public')->assertExists($client->logo_path);
 });
 
-it('validates name uniqueness and color format', function () {
+it('validates name uniqueness, ignoring case, and color format', function () {
     [$owner, $workspace] = superAdminWithWorkspace();
     Client::factory()->for($workspace)->create(['name' => 'Casa Mora']);
 
     Livewire::actingAs($owner)
         ->test(Index::class)
         ->call('create')
-        ->set('form.name', 'Casa Mora')
+        ->set('form.name', 'CASA MORA')
         ->set('form.color', 'rojo')
         ->call('save')
-        ->assertHasErrors(['form.name' => 'unique', 'form.color' => 'regex']);
+        ->assertHasErrors(['form.name', 'form.color' => 'regex']);
+
+    expect(Client::query()->where('workspace_id', $workspace->id)->count())->toBe(1);
 });
 
 it('edits a client and removes its logo', function () {

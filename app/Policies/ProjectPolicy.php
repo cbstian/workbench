@@ -17,6 +17,10 @@ class ProjectPolicy
 {
     public function view(User $user, Project $project): bool
     {
+        if ($project->workspace === null) {
+            return false;
+        }
+
         return $user->ownsWorkspace($project->workspace) || $user->isOnTeamOf($project);
     }
 
@@ -67,6 +71,10 @@ class ProjectPolicy
 
     private function ownsOrIsTeamMemberWith(User $user, Project $project, Permission $permission): bool
     {
+        if ($project->workspace === null) {
+            return false;
+        }
+
         if ($user->ownsWorkspace($project->workspace)) {
             return true;
         }

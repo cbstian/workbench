@@ -146,7 +146,9 @@ class TaskPolicy
      */
     private function isReachable(Task $task): bool
     {
-        return $task->project !== null && ($task->parent_id === null || $task->parent !== null);
+        return $task->project !== null
+            && $task->project->workspace !== null
+            && ($task->parent_id === null || $task->parent !== null);
     }
 
     private function isAssignedTo(User $user, Task $task): bool

@@ -25,7 +25,8 @@ class Impersonation
 
     public function isActive(): bool
     {
-        return Session::has(self::IMPERSONATOR_KEY);
+        return Session::has(self::IMPERSONATOR_KEY)
+            && Session::get(self::IMPERSONATOR_KEY) !== Auth::id();
     }
 
     /**

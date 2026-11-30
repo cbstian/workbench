@@ -91,9 +91,11 @@ class User extends Authenticatable
     /**
      * Whether the user is the super admin of the workspace (owner of its account).
      */
-    public function ownsWorkspace(Workspace $workspace): bool
+    public function ownsWorkspace(?Workspace $workspace): bool
     {
-        return $this->ownedAccount !== null && $workspace->account_id === $this->ownedAccount->id;
+        return $workspace !== null
+            && $this->ownedAccount !== null
+            && $workspace->account_id === $this->ownedAccount->id;
     }
 
     /**

@@ -100,7 +100,7 @@ class Index extends Component
         $client = $this->findClient($uuid);
 
         $this->dialog()
-            ->question("¿Enviar «{$client->name}» a la papelera?", 'Sus proyectos siguen activos, sin cliente visible, hasta que lo restaures.')
+            ->question('¿Enviar «'.e($client->name).'» a la papelera?', 'Sus proyectos siguen activos, sin cliente visible, hasta que lo restaures.')
             ->confirm('Enviar a la papelera', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();
