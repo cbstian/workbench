@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\CreateProjectStatus;
 use App\Actions\Projects\DeleteWorkflowValue;
 use App\Enums\StatusCategory;
 use App\Models\Project;
@@ -130,6 +131,13 @@ class WorkflowValues extends Component
 
         if ($this->editingId !== null) {
             $this->find($this->editingId)->update($attributes);
+        } elseif ($this->isStatuses()) {
+            app(CreateProjectStatus::class)->handle(
+                $this->project,
+                $attributes['name'],
+                StatusCategory::from($validated['category']),
+                $attributes['color'],
+            );
         } else {
             $this->query()->create([
                 ...$attributes,

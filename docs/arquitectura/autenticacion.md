@@ -52,7 +52,21 @@ Solo para desarrollo local. La creación de usuarios por consola (comando artisa
 
 Los administradores conectan clientes MCP (Claude, ChatGPT, Cursor…) al servidor `POST /mcp` (`laravel/mcp`, registrado en `routes/ai.php`). La autenticación es OAuth 2.1 con Passport; el resto del panel sigue con sesión de Fortify.
 
-**Quién puede conectar:** el Super admin y quien tenga rol Admin en el espacio (`App\Support\McpAccess`). Miembros y usuarios cliente no. Una vez conectados, las herramientas aplican las mismas políticas que la web: el Admin solo alcanza los proyectos de cuyo equipo forma parte y la wiki del espacio es solo del Super admin. El MCP gestiona tareas (crear, editar, subtareas, comentar, papelera) y lee o crea páginas de wiki; no crea ni edita proyectos.
+**Quién puede conectar:** el Super admin y quien tenga rol Admin en el espacio (`App\Support\McpAccess`). Miembros y usuarios cliente no. Una vez conectados, las herramientas aplican las mismas políticas que la web: el Admin solo alcanza los proyectos de cuyo equipo forma parte y la wiki del espacio es solo del Super admin.
+
+**Herramientas** (el espacio es el de la conexión; no se envía en cada llamada). Fechas en `AAAA-MM-DD`. Estados, prioridades de tarea y etiquetas por nombre; integrantes y responsables por email; clientes por nombre o UUID.
+
+| Herramienta | Quién | Entradas |
+| --- | --- | --- |
+| `list-projects` | Quien ve el proyecto | `search` opcional. Devuelve estados (nombre, categoría, si es inicial), prioridades de tarea, etiquetas, prioridad del proyecto, equipo y cliente. |
+| `create-project` | Super admin (`ProjectPolicy::create`) | `name` obligatorio. Opcionales: `description`, `icon` (por defecto 📁), `client`, `is_visible_to_client`, `priority` (`none`, `low`, `medium`, `high`, `urgent` o su nombre en español), `due_on`, `paused`, `team` (emails de admins o miembros del espacio). Nace con los estados y prioridades por defecto y sin etiquetas, igual que el formulario web. El Super admin no entra al equipo salvo que su email vaya en `team`. |
+| `update-project` | Super admin o admin del equipo (`projects.update`) | `project` (UUID). El resto igual que al crear, solo los campos enviados; `null` vacía descripción, icono, cliente o fecha. |
+| `create-label` | Super admin o admin del equipo (`projects.configure`) | `project`, `name`, `color` (`#RRGGBB`) opcional. |
+| `create-project-status` | Super admin o admin del equipo (`projects.configure`) | `project`, `name`, `category` (`backlog`, `unstarted`, `started`, `completed`, `cancelled` o su nombre en español), `color` opcional. No queda como estado inicial. |
+| `add-project-member` | Super admin (`manageTeam`) | `project`, `email` de un admin o miembro que ya pertenece al espacio. |
+| `list-tasks`, `get-task`, `create-task`, `update-task`, `delete-task` | Según la política de tareas | `create-task` acepta `project` o `parent_task`, `name`, `description`, `status`, `priority`, `starts_on`, `ends_on`, `labels` y `assignees` (emails del equipo). |
+| `comment-on-task` | Quien puede comentar el hilo interno | `task`, `body`. |
+| `list-wiki-pages`, `get-wiki-page`, `create-wiki-page` | Wiki del proyecto para el equipo; wiki del espacio solo Super admin | `create-wiki-page`: `title`, `project` o `parent_page`, `body`, `icon`. |
 
 **Conexión por espacio de trabajo:** cada cliente MCP se registra solo (`POST /oauth/register`, limitado a 10 por minuto) y obtiene su propio cliente OAuth. En la pantalla de consentimiento (`resources/views/auth/mcp-authorize.blade.php`) el usuario elige un espacio; `App\Http\Controllers\Mcp\ApproveMcpAuthorization` guarda la conexión en `mcp_connections` (usuario + cliente OAuth → espacio) y deja que Passport emita el código. Para trabajar en otro espacio se agrega otra conexión en el cliente MCP.
 

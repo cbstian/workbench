@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Projects;
 
+use App\Actions\Projects\AddProjectMembers;
 use App\Livewire\Forms\ProjectForm;
 use App\Models\Project;
 use App\Models\User;
@@ -98,7 +99,7 @@ class Settings extends Component
             'newMemberIds.*' => ['integer', 'in:'.collect($this->candidateOptions)->pluck('value')->implode(',')],
         ], attributes: ['newMemberIds' => 'integrantes', 'newMemberIds.*' => 'integrante']);
 
-        $this->project->members()->attach(array_fill_keys(array_map('intval', $validated['newMemberIds']), ['created_by_id' => auth()->id()]));
+        app(AddProjectMembers::class)->handle($this->project, auth()->user(), array_map('intval', $validated['newMemberIds']));
 
         $this->newMemberIds = [];
         unset($this->team, $this->candidateOptions);

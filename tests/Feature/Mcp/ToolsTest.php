@@ -1,10 +1,16 @@
 <?php
 
+use App\Enums\ProjectPriorityLevel;
+use App\Enums\StatusCategory;
 use App\Enums\TaskActivityEvent;
 use App\Enums\WorkspaceRole;
 use App\Mcp\McpContext;
 use App\Mcp\Servers\WorkbenchServer;
+use App\Mcp\Tools\AddProjectMemberTool;
 use App\Mcp\Tools\CommentOnTaskTool;
+use App\Mcp\Tools\CreateLabelTool;
+use App\Mcp\Tools\CreateProjectStatusTool;
+use App\Mcp\Tools\CreateProjectTool;
 use App\Mcp\Tools\CreateTaskTool;
 use App\Mcp\Tools\CreateWikiPageTool;
 use App\Mcp\Tools\DeleteTaskTool;
@@ -13,7 +19,9 @@ use App\Mcp\Tools\GetWikiPageTool;
 use App\Mcp\Tools\ListProjectsTool;
 use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\ListWikiPagesTool;
+use App\Mcp\Tools\UpdateProjectTool;
 use App\Mcp\Tools\UpdateTaskTool;
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Task;
@@ -232,8 +240,371 @@ it('keeps the workspace wiki for the super admin', function () {
     expect(Page::query()->where('title', 'Política interna')->sole()->project_id)->toBeNull();
 });
 
-it('offers no tool to create or edit projects', function () {
-    $tools = collect((new ReflectionProperty(WorkbenchServer::class, 'tools'))->getDefaultValue());
+it('registers the project, label, status and team tools', function () {
+    $tools = collect((new ReflectionProperty(WorkbenchServer::class, 'tools'))->getDefaultValue())
+        ->map(fn (string $tool): string => class_basename($tool));
 
-    expect($tools->filter(fn (string $tool): bool => str_contains(class_basename($tool), 'Project') && ! str_starts_with(class_basename($tool), 'List')))->toBeEmpty();
+    expect($tools->all())->toContain(
+        'CreateProjectTool',
+        'UpdateProjectTool',
+        'CreateLabelTool',
+        'CreateProjectStatusTool',
+        'AddProjectMemberTool',
+    );
+});
+
+it('creates a project in the connection workspace with the default workflow', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+    $other = Workspace::factory()->for($workspace->account)->create();
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Portal nuevo'])
+        ->assertOk()
+        ->assertSee(['Portal nuevo', 'Backlog', 'ninguna']);
+
+    $project = Project::query()->where('name', 'Portal nuevo')->sole();
+
+    expect($project->workspace_id)->toBe($workspace->id)
+        ->and($project->created_by_id)->toBe($owner->id)
+        ->and($project->icon)->toBe('📁')
+        ->and($project->priority)->toBe(ProjectPriorityLevel::None)
+        ->and($project->isPaused())->toBeFalse()
+        ->and($project->client_id)->toBeNull()
+        ->and($project->statuses()->pluck('name')->all())->toBe(['Backlog', 'Por hacer', 'En curso', 'Hecho', 'Cancelado'])
+        ->and($project->initialStatus->name)->toBe('Backlog')
+        ->and($project->priorities()->count())->toBe(5)
+        ->and($project->taskLabels()->count())->toBe(0)
+        ->and($project->members()->pluck('users.id')->all())->toBe([]);
+
+    mcpAs($owner, $other)->tool(ListProjectsTool::class)->assertOk()->assertDontSee('Portal nuevo');
+});
+
+it('creates a project with client, team, priority, due date and pause', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'member' => $member] = mcpWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Acme']);
+    Client::factory()->create(['name' => 'Acme']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, [
+        'name' => 'Campaña',
+        'description' => 'Importada',
+        'client' => 'acme',
+        'priority' => 'Alta',
+        'due_on' => '2026-12-31',
+        'paused' => true,
+        'is_visible_to_client' => true,
+        'team' => ['MARIO@example.com'],
+    ])->assertOk();
+
+    $project = $workspace->projects()->where('name', 'Campaña')->sole();
+
+    expect($project->description)->toBe('Importada')
+        ->and($project->client_id)->toBe($client->id)
+        ->and($project->priority)->toBe(ProjectPriorityLevel::High)
+        ->and($project->due_on->toDateString())->toBe('2026-12-31')
+        ->and($project->isPaused())->toBeTrue()
+        ->and($project->paused_by_id)->toBe($owner->id)
+        ->and($project->is_visible_to_client)->toBeTrue()
+        ->and($project->members()->pluck('users.id')->all())->toBe([$member->id]);
+});
+
+it('rejects an invalid project and does not store it', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, [])
+        ->assertHasErrors(['El campo nombre es obligatorio.']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Fechas', 'due_on' => '31-12-2026'])
+        ->assertHasErrors(['La fecha de término debe tener el formato AAAA-MM-DD.']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Prioridad', 'priority' => 'crítica'])
+        ->assertHasErrors(['La prioridad «crítica» no es válida.']);
+
+    expect(Project::query()->whereIn('name', ['Fechas', 'Prioridad'])->exists())->toBeFalse();
+});
+
+it('forbids an admin from creating a project', function () {
+    ['workspace' => $workspace, 'admin' => $admin] = mcpWorkspace();
+
+    mcpAs($admin, $workspace)->tool(CreateProjectTool::class, ['name' => 'Intruso'])
+        ->assertHasErrors(['No tienes permiso para crear proyectos. Solo el Super admin del espacio puede crearlos.']);
+
+    expect(Project::query()->where('name', 'Intruso')->exists())->toBeFalse();
+});
+
+it('does not create a project with a client or teammate from another workspace', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+    Client::factory()->create(['name' => 'Ajeno']);
+    $outsider = User::factory()->memberOf(Workspace::factory()->create())->create(['email' => 'fuera@example.com']);
+    $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create(['email' => 'cliente@example.com']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Con ajeno', 'client' => 'Ajeno'])
+        ->assertHasErrors(['No encontré el cliente «Ajeno»']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Con ajeno', 'team' => [$outsider->email]])
+        ->assertHasErrors(['no es admin ni miembro de este espacio']);
+
+    mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Con ajeno', 'team' => [$clientUser->email]])
+        ->assertHasErrors(['no es admin ni miembro de este espacio']);
+
+    expect(Project::query()->where('name', 'Con ajeno')->exists())->toBeFalse();
+});
+
+it('updates only the project fields that were sent', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $project->update(['description' => 'Se mantiene', 'due_on' => '2026-12-20', 'priority' => ProjectPriorityLevel::Low]);
+
+    mcpAs($admin, $workspace)->tool(UpdateProjectTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Renombrado',
+        'due_on' => null,
+        'paused' => true,
+        'priority' => 'urgent',
+    ])->assertOk()->assertSee('Renombrado');
+
+    $project->refresh();
+
+    expect($project->name)->toBe('Renombrado')
+        ->and($project->description)->toBe('Se mantiene')
+        ->and($project->due_on)->toBeNull()
+        ->and($project->priority)->toBe(ProjectPriorityLevel::Urgent)
+        ->and($project->isPaused())->toBeTrue()
+        ->and($project->paused_by_id)->toBe($admin->id);
+});
+
+it('rejects an invalid project update', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'project' => $project] = mcpWorkspace();
+    $project->update(['due_on' => '2026-08-01']);
+
+    mcpAs($owner, $workspace)->tool(UpdateProjectTool::class, [
+        'project' => $project->uuid,
+        'due_on' => 'mañana',
+    ])->assertHasErrors(['La fecha de término debe tener el formato AAAA-MM-DD.']);
+
+    expect($project->fresh()->due_on->toDateString())->toBe('2026-08-01');
+});
+
+it('forbids a member from editing a project', function () {
+    ['workspace' => $workspace, 'member' => $member, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($member, $workspace)->tool(UpdateProjectTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Tomado',
+    ])->assertHasErrors(['No tienes permiso para editar este proyecto.']);
+
+    expect($project->fresh()->name)->toBe('Sitio web');
+});
+
+it('does not edit a project from another workspace', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+    $foreign = Project::factory()->create(['name' => 'De otro espacio']);
+
+    mcpAs($owner, $workspace)->tool(UpdateProjectTool::class, [
+        'project' => $foreign->uuid,
+        'name' => 'Tomado',
+    ])->assertHasErrors();
+
+    expect($foreign->fresh()->name)->toBe('De otro espacio');
+});
+
+it('creates a label and lists it with the project', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($admin, $workspace)->tool(CreateLabelTool::class, [
+        'project' => $project->uuid,
+        'name' => ' Importación ',
+        'color' => '#AA00CC',
+    ])->assertOk()->assertSee('Importación');
+
+    $label = $project->taskLabels()->sole();
+
+    expect($label->name)->toBe('Importación')
+        ->and($label->color)->toBe('#aa00cc');
+
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)
+        ->assertOk()
+        ->assertSee('Importación');
+});
+
+it('rejects an invalid or duplicate label', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $project->taskLabels()->create(['name' => 'Bug']);
+
+    mcpAs($admin, $workspace)->tool(CreateLabelTool::class, ['project' => $project->uuid])
+        ->assertHasErrors(['El campo nombre es obligatorio.']);
+
+    mcpAs($admin, $workspace)->tool(CreateLabelTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Roja',
+        'color' => 'red',
+    ])->assertHasErrors(['El color debe tener el formato #RRGGBB.']);
+
+    mcpAs($admin, $workspace)->tool(CreateLabelTool::class, [
+        'project' => $project->uuid,
+        'name' => 'bug',
+    ])->assertHasErrors(['Ya existe una etiqueta con ese nombre en este proyecto.']);
+
+    expect($project->taskLabels()->pluck('name')->all())->toBe(['Bug']);
+});
+
+it('forbids a member from creating labels', function () {
+    ['workspace' => $workspace, 'member' => $member, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($member, $workspace)->tool(CreateLabelTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Secreta',
+    ])->assertHasErrors(['No tienes permiso para configurar etiquetas de este proyecto.']);
+
+    expect($project->taskLabels()->where('name', 'Secreta')->exists())->toBeFalse();
+});
+
+it('does not create a label on a project from another workspace', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+    $foreign = Project::factory()->create();
+
+    mcpAs($owner, $workspace)->tool(CreateLabelTool::class, [
+        'project' => $foreign->uuid,
+        'name' => 'Intrusa',
+    ])->assertHasErrors();
+
+    expect($foreign->taskLabels()->where('name', 'Intrusa')->exists())->toBeFalse();
+});
+
+it('creates a project status with its category', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($admin, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Revisión',
+        'category' => 'en curso',
+        'color' => '#AA00CC',
+    ])->assertOk()->assertSee('Revisión');
+
+    $status = $project->statuses()->where('name', 'Revisión')->sole();
+
+    expect($status->category)->toBe(StatusCategory::Started)
+        ->and($status->color)->toBe('#aa00cc')
+        ->and($status->is_initial)->toBeFalse()
+        ->and($status->position)->toBe(6144);
+
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)->assertOk()->assertSee('Revisión');
+});
+
+it('rejects an invalid or duplicate project status', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($admin, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Sin categoría',
+    ])->assertHasErrors(['El campo categoría es obligatorio.']);
+
+    mcpAs($admin, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Raro',
+        'category' => 'inventada',
+    ])->assertHasErrors(['La categoría «inventada» no es válida.']);
+
+    mcpAs($admin, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $project->uuid,
+        'name' => 'backlog',
+        'category' => 'backlog',
+    ])->assertHasErrors(['Ya existe un estado con ese nombre en este proyecto.']);
+
+    expect($project->statuses()->where('name', 'Raro')->exists())->toBeFalse();
+});
+
+it('forbids a member from creating project statuses', function () {
+    ['workspace' => $workspace, 'member' => $member, 'project' => $project] = mcpWorkspace();
+
+    mcpAs($member, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $project->uuid,
+        'name' => 'Oculto',
+        'category' => 'started',
+    ])->assertHasErrors(['No tienes permiso para configurar estados de este proyecto.']);
+
+    expect($project->statuses()->where('name', 'Oculto')->exists())->toBeFalse();
+});
+
+it('does not create a status on a project from another workspace', function () {
+    ['workspace' => $workspace, 'owner' => $owner] = mcpWorkspace();
+    $foreign = Project::factory()->create();
+
+    mcpAs($owner, $workspace)->tool(CreateProjectStatusTool::class, [
+        'project' => $foreign->uuid,
+        'name' => 'Ajeno',
+        'category' => 'started',
+    ])->assertHasErrors();
+
+    expect($foreign->statuses()->where('name', 'Ajeno')->exists())->toBeFalse();
+});
+
+it('adds an existing workspace member to the project team', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'project' => $project] = mcpWorkspace();
+    $extra = User::factory()->memberOf($workspace)->create(['name' => 'Lía', 'email' => 'lia@example.com']);
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => 'LIA@example.com',
+    ])->assertOk()->assertSee('lia@example.com');
+
+    expect($extra->isOnTeamOf($project))->toBeTrue();
+
+    $this->assertDatabaseHas('project_user', [
+        'project_id' => $project->id,
+        'user_id' => $extra->id,
+        'created_by_id' => $owner->id,
+    ]);
+});
+
+it('rejects an invalid project member', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'project' => $project] = mcpWorkspace();
+    $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create(['email' => 'cliente@example.com']);
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => 'no-es-email',
+    ])->assertHasErrors(['correo válido']);
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => $clientUser->email,
+    ])->assertHasErrors(['no es admin ni miembro de este espacio']);
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => 'mario@example.com',
+    ])->assertHasErrors(['ya es integrante del equipo de este proyecto']);
+
+    expect($clientUser->isOnTeamOf($project))->toBeFalse();
+});
+
+it('forbids an admin from adding project members', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $extra = User::factory()->memberOf($workspace)->create(['email' => 'lia@example.com']);
+
+    mcpAs($admin, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => $extra->email,
+    ])->assertHasErrors(['No tienes permiso para modificar el equipo de este proyecto.']);
+
+    expect($extra->isOnTeamOf($project))->toBeFalse();
+});
+
+it('does not add a member to a project from another workspace', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'project' => $project] = mcpWorkspace();
+    $foreignWorkspace = Workspace::factory()->create();
+    $foreign = Project::factory()->for($foreignWorkspace)->create();
+    $outsider = User::factory()->memberOf($foreignWorkspace)->create(['email' => 'fuera@example.com']);
+    $local = User::factory()->memberOf($workspace)->create(['email' => 'local@example.com']);
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $foreign->uuid,
+        'email' => $local->email,
+    ])->assertHasErrors();
+
+    mcpAs($owner, $workspace)->tool(AddProjectMemberTool::class, [
+        'project' => $project->uuid,
+        'email' => $outsider->email,
+    ])->assertHasErrors(['no es admin ni miembro de este espacio']);
+
+    expect($local->isOnTeamOf($foreign))->toBeFalse()
+        ->and($outsider->isOnTeamOf($project))->toBeFalse();
 });

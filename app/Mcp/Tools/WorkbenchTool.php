@@ -2,7 +2,10 @@
 
 namespace App\Mcp\Tools;
 
+use App\Enums\ProjectPriorityLevel;
+use App\Enums\StatusCategory;
 use App\Mcp\McpContext;
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\ProjectPriority;
@@ -12,6 +15,7 @@ use App\Models\TaskLabel;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Collection;
 use Laravel\Mcp\Server\Tool;
 
@@ -126,6 +130,114 @@ abstract class WorkbenchTool extends Tool
             ->map(fn (string $email): int => $members->first(fn (User $user): bool => strcasecmp($user->email, trim($email)) === 0)?->id
                 ?? throw new ToolError("«{$email}» no es integrante del equipo del proyecto. Integrantes: {$members->pluck('email')->implode(', ')}."))
             ->unique()->values()->all();
+    }
+
+    /**
+     * A client of this workspace, by name or UUID.
+     */
+    protected function findClient(string $nameOrUuid): Client
+    {
+        $clients = $this->workspace()->clients()->orderBy('name')->get();
+
+        $client = $clients->first(fn (Client $client): bool => $client->uuid === $nameOrUuid
+            || mb_strtolower($client->name) === mb_strtolower(trim($nameOrUuid)));
+
+        if ($client === null) {
+            throw new ToolError("No encontré el cliente «{$nameOrUuid}» en este espacio. Clientes: {$this->names($clients)}.");
+        }
+
+        return $client;
+    }
+
+    /**
+     * An admin or member of this workspace, by email. Client users and people
+     * from other workspaces are not eligible for a project team (RN-18, RN-26).
+     */
+    protected function workspaceTeammate(string $email): User
+    {
+        $members = $this->workspace()->members()->wherePivotIn('role', ['admin', 'member'])->get();
+
+        return $members->first(fn (User $user): bool => strcasecmp($user->email, trim($email)) === 0)
+            ?? throw new ToolError("«{$email}» no es admin ni miembro de este espacio de trabajo. Solo se agregan usuarios que ya pertenecen al espacio.");
+    }
+
+    protected function projectPriority(string $value): ProjectPriorityLevel
+    {
+        $needle = mb_strtolower(trim($value));
+
+        foreach (ProjectPriorityLevel::cases() as $level) {
+            if ($needle === $level->value || $needle === mb_strtolower($level->label())) {
+                return $level;
+            }
+        }
+
+        throw new ToolError("La prioridad «{$value}» no es válida. Usa none, low, medium, high o urgent (o Ninguna, Baja, Media, Alta, Urgente).");
+    }
+
+    protected function statusCategory(string $value): StatusCategory
+    {
+        $needle = mb_strtolower(trim($value));
+
+        foreach (StatusCategory::cases() as $category) {
+            if ($needle === $category->value || $needle === mb_strtolower($category->label())) {
+                return $category;
+            }
+        }
+
+        throw new ToolError('La categoría «'.$value.'» no es válida. Usa backlog, unstarted, started, completed o cancelled.');
+    }
+
+    /**
+     * @param  HasMany<ProjectStatus, Project>|HasMany<TaskLabel, Project>  $relation
+     */
+    protected function assertUniqueName(HasMany $relation, string $name, string $message): void
+    {
+        $taken = $relation->getQuery()
+            ->whereRaw('lower(name) = ?', [mb_strtolower(trim($name))])
+            ->exists();
+
+        if ($taken) {
+            throw new ToolError($message);
+        }
+    }
+
+    /**
+     * Project description shared by list, create and update.
+     *
+     * @return array<string, mixed>
+     */
+    protected function projectSummary(Project $project): array
+    {
+        $project->loadMissing(['client', 'statuses', 'priorities', 'taskLabels', 'members']);
+
+        return [
+            'uuid' => $project->uuid,
+            'name' => $project->name,
+            'description' => $project->description,
+            'icon' => $project->icon,
+            'client' => $project->client?->name,
+            'priority' => $project->priority->value,
+            'is_visible_to_client' => $project->is_visible_to_client,
+            'paused' => $project->isPaused(),
+            'due_on' => $project->due_on?->toDateString(),
+            'statuses' => $project->statuses->map(fn ($status): array => [
+                'name' => $status->name,
+                'category' => $status->category->value,
+                'is_initial' => $status->is_initial,
+            ])->values()->all(),
+            'priorities' => $project->priorities->map(fn ($priority): array => [
+                'name' => $priority->name,
+                'is_initial' => $priority->is_initial,
+            ])->values()->all(),
+            'labels' => $project->taskLabels->pluck('name')->values()->all(),
+            'team' => $project->members->map(fn ($member): array => [
+                'name' => $member->name,
+                'email' => $member->email,
+            ])->values()->all(),
+            'can_create_tasks' => $this->user()->can('create', [Task::class, $project]),
+            'can_use_wiki' => $this->user()->can('viewProjectWiki', [Page::class, $project]),
+            'url' => route('projects.show', $project),
+        ];
     }
 
     /**
