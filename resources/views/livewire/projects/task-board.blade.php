@@ -34,7 +34,7 @@
 
         @if ($this->canCreateTasks)
             <div class="ml-auto">
-                <x-button icon="plus" text="Nueva tarea" sm x-on:click="$dispatch('task-panel-create', { project: @js($project->uuid) })" />
+                <x-button icon="plus" text="Nueva tarea" sm x-on:click="$dispatch('task-panel-create', { project: {{ \Illuminate\Support\Js::from($project->uuid) }} })" />
             </div>
         @endif
     </div>

@@ -33,6 +33,15 @@ it('shows the same tasks in the three views (F-08)', function (string $view) {
         ->assertSeeText('Tarea con fecha');
 })->with(['kanban', 'list', 'calendar']);
 
+it('renders a new-task button that dispatches the project uuid', function () {
+    [$owner, $project] = boardProject();
+
+    Livewire::actingAs($owner)
+        ->test(TaskBoard::class, ['project' => $project])
+        ->assertSee('$dispatch(\'task-panel-create\', { project: \''.$project->uuid.'\' })', false)
+        ->assertDontSee('@js(', false);
+});
+
 it('renders the board inside the project page', function () {
     [$owner, $project] = boardProject();
 
