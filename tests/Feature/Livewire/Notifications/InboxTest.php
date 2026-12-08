@@ -43,6 +43,17 @@ it('counts unread alerts in the bell and lists the latest', function () {
         ->assertDispatched('notifications-changed');
 });
 
+it('shows every alert again when the kind filter is cleared', function () {
+    ['owner' => $owner] = inboxSetup();
+
+    Livewire::actingAs($owner)->test(Index::class)
+        ->set('kind', 'reply')
+        ->assertDontSeeText('Revisar contrato')
+        ->set('kind', null)
+        ->assertOk()
+        ->assertSeeText('Revisar contrato');
+});
+
 it('filters the inbox and marks alerts read and unread', function () {
     ['owner' => $owner] = inboxSetup();
     $notification = $owner->notifications()->sole();

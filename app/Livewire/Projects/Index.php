@@ -47,10 +47,10 @@ class Index extends Component
     public ?string $previewUuid = null;
 
     /**
-     * UUID of the client to filter by.
+     * UUID of the client to filter by; null when the select is cleared.
      */
     #[Url(except: '')]
-    public string $client = '';
+    public ?string $client = '';
 
     /**
      * Columns the user may sort by, mapped to database columns.
@@ -164,7 +164,7 @@ class Index extends Component
     #[Computed]
     public function selectedClient(): ?Client
     {
-        return $this->client === '' ? null : $this->workspace->clients()->where('uuid', $this->client)->first();
+        return blank($this->client) ? null : $this->workspace->clients()->where('uuid', $this->client)->first();
     }
 
     /**

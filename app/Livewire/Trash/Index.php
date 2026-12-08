@@ -56,7 +56,7 @@ class Index extends Component
     private const array OWNER_ONLY_TYPES = ['workspace', 'client', 'project', 'wiki_label'];
 
     #[Url(except: '')]
-    public string $type = '';
+    public ?string $type = '';
 
     public function mount(): void
     {
@@ -75,7 +75,7 @@ class Index extends Component
     public function items(): LengthAwarePaginator
     {
         return $this->visibleItems()
-            ->when(array_key_exists($this->type, self::TYPE_LABELS), fn ($query) => $query->where('type', $this->type))
+            ->when(array_key_exists($this->type ?? '', self::TYPE_LABELS), fn ($query) => $query->where('type', $this->type))
             ->with('deleter')
             ->paginate(25);
     }

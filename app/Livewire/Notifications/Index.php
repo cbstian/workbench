@@ -35,7 +35,7 @@ class Index extends Component
     public string $status = 'unread';
 
     #[Url(except: '')]
-    public string $kind = '';
+    public ?string $kind = '';
 
     public function updated(): void
     {
@@ -50,7 +50,7 @@ class Index extends Component
     {
         return auth()->user()->notifications()
             ->when($this->status !== 'all', fn ($query) => $query->whereNull('read_at'))
-            ->when(array_key_exists($this->kind, self::KINDS), fn ($query) => $query->where('type', 'comment.'.$this->kind))
+            ->when(array_key_exists($this->kind ?? '', self::KINDS), fn ($query) => $query->where('type', 'comment.'.$this->kind))
             ->latest()
             ->paginate(20);
     }

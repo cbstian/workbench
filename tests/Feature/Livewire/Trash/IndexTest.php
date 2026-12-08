@@ -24,6 +24,21 @@ it('lists what was deleted in the current workspace (F-10)', function () {
         ->assertDontSeeText('Vaciar');
 });
 
+it('shows every deleted element again when the type filter is cleared', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    Client::factory()->for($workspace)->create(['name' => 'Cliente borrado'])->delete();
+    Project::factory()->for($workspace)->create(['name' => 'Proyecto borrado'])->delete();
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->set('type', 'client')
+        ->assertDontSeeText('Proyecto borrado')
+        ->set('type', null)
+        ->assertOk()
+        ->assertSeeText('Cliente borrado')
+        ->assertSeeText('Proyecto borrado');
+});
+
 it('restores an element', function () {
     [$owner, $workspace] = superAdminWithWorkspace();
     $project = Project::factory()->for($workspace)->create();

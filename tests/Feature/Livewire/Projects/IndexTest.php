@@ -66,6 +66,22 @@ it('filters projects by search term and client', function () {
         ->assertDontSeeText('Migración de pagos');
 });
 
+it('shows every project again when the client filter is cleared', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Andes Café']);
+    Project::factory()->for($workspace)->for($client)->create(['name' => 'Portal de clientes']);
+    Project::factory()->for($workspace)->create(['name' => 'Migración de pagos']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->set('client', $client->uuid)
+        ->assertDontSeeText('Migración de pagos')
+        ->set('client', null)
+        ->assertOk()
+        ->assertSeeText('Portal de clientes')
+        ->assertSeeText('Migración de pagos');
+});
+
 it('sorts projects by name and ignores columns that are not allowed', function () {
     [$owner, $workspace] = superAdminWithWorkspace();
     Project::factory()->for($workspace)->create(['name' => 'Beta']);
