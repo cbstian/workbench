@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\ProjectPriorityLevel;
+use App\Enums\ProjectState;
 use App\Models\Concerns\HasPublicUuid;
 use App\Models\Concerns\TracksDeleter;
 use Database\Factories\ProjectFactory;
@@ -99,6 +100,40 @@ class Project extends Model
         return $this->due_on !== null
             && ! $this->isPaused()
             && $this->due_on->toDateString() < today()->toDateString();
+    }
+
+    /**
+     * Overall state: paused, overdue, without tasks, completed or in progress.
+     *
+     * Needs the tasks_count and closed_tasks_count aggregates (root tasks)
+     * loaded with withCount().
+     */
+    public function state(): ProjectState
+    {
+        $total = (int) $this->getAttribute('tasks_count');
+        $closed = (int) $this->getAttribute('closed_tasks_count');
+
+        return match (true) {
+            $this->isPaused() => ProjectState::Paused,
+            $this->isOverdue() => ProjectState::Overdue,
+            $total === 0 => ProjectState::Empty,
+            $closed >= $total => ProjectState::Completed,
+            default => ProjectState::Active,
+        };
+    }
+
+    /**
+     * Adds the root task aggregates state() and the projects list read.
+     *
+     * @param  Builder<Project>  $query
+     */
+    public function scopeWithTaskCounts(Builder $query): void
+    {
+        $query->withCount([
+            'rootTasks as tasks_count',
+            'rootTasks as closed_tasks_count' => fn (Builder $query) => $query->whereNotNull('completed_at'),
+            'rootTasks as open_overdue_tasks_count' => fn (Builder $query) => $query->openPastDue(),
+        ]);
     }
 
     /**

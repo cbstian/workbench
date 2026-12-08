@@ -6,8 +6,12 @@ use App\Livewire\Concerns\WithCurrentWorkspace;
 use App\Livewire\Forms\ProjectForm;
 use App\Models\Client;
 use App\Models\Project;
+use App\Models\ProjectStatus;
+use App\Models\Task;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Title;
 use Livewire\Attributes\Url;
@@ -33,6 +37,16 @@ class Index extends Component
     public bool $showForm = false;
 
     /**
+     * Whether the quick view modal is open.
+     */
+    public bool $showPreview = false;
+
+    /**
+     * UUID of the project shown in the quick view.
+     */
+    public ?string $previewUuid = null;
+
+    /**
      * UUID of the client to filter by.
      */
     #[Url(except: '')]
@@ -43,7 +57,7 @@ class Index extends Component
      *
      * @var list<string>
      */
-    private const SORTABLE_COLUMNS = ['name', 'is_visible_to_client', 'created_at', 'updated_at'];
+    private const SORTABLE_COLUMNS = ['name', 'due_on', 'created_at', 'updated_at'];
 
     /**
      * Allowed page sizes.
@@ -111,9 +125,10 @@ class Index extends Component
         return [
             ['index' => 'name', 'label' => 'Nombre'],
             ['index' => 'client', 'label' => 'Cliente', 'sortable' => false],
-            ['index' => 'description', 'label' => 'Descripción', 'sortable' => false],
-            ['index' => 'is_visible_to_client', 'label' => 'Visibilidad'],
-            ['index' => 'updated_at', 'label' => 'Actualizado', 'align' => 'right'],
+            ['index' => 'state', 'label' => 'Estado', 'sortable' => false],
+            ['index' => 'priority', 'label' => 'Prioridad', 'sortable' => false],
+            ['index' => 'tasks', 'label' => 'Tareas', 'sortable' => false],
+            ['index' => 'due_on', 'label' => 'Término'],
             ['index' => 'action', 'label' => '', 'sortable' => false, 'align' => 'right'],
         ];
     }
@@ -136,8 +151,11 @@ class Index extends Component
             ->visibleTo(auth()->user(), $this->workspace)
             ->when($this->selectedClient, fn ($query, Client $client) => $query->where('client_id', $client->id))
             ->with('client')
+            ->withTaskCounts()
             ->search($this->search)
-            ->orderBy($column, $direction)
+            ->when($column === 'due_on',
+                fn (Builder $query) => $query->orderByRaw('due_on '.$direction.' nulls last'),
+                fn (Builder $query) => $query->orderBy($column, $direction))
             ->orderBy('id')
             ->paginate($this->quantity)
             ->withQueryString();
@@ -239,6 +257,79 @@ class Index extends Component
 
         $this->dispatch('projects-changed');
         $this->toast()->success('Proyecto enviado a la papelera')->send();
+    }
+
+    /**
+     * Opens the quick view of a project the user may see (RN-21).
+     */
+    public function preview(string $uuid): void
+    {
+        $this->previewUuid = $this->findProject($uuid)->uuid;
+        $this->showPreview = true;
+
+        unset($this->previewProject, $this->previewStatusBreakdown, $this->previewUpcomingTasks);
+    }
+
+    /**
+     * Project shown in the quick view, with what the modal reads.
+     */
+    #[Computed]
+    public function previewProject(): ?Project
+    {
+        if ($this->previewUuid === null) {
+            return null;
+        }
+
+        return Project::query()
+            ->visibleTo(auth()->user(), $this->workspace)
+            ->where('uuid', $this->previewUuid)
+            ->with(['client', 'creator:id,name', 'pauser:id,name', 'members' => fn ($query) => $query->select(['users.id', 'users.name'])->orderBy('name')])
+            ->withTaskCounts()
+            ->withCount('pages')
+            ->first();
+    }
+
+    /**
+     * Root tasks of the previewed project per status, in workflow order.
+     *
+     * @return Collection<int, ProjectStatus>
+     */
+    #[Computed]
+    public function previewStatusBreakdown(): Collection
+    {
+        $project = $this->previewProject;
+
+        if ($project === null) {
+            return new Collection;
+        }
+
+        return $project->statuses()
+            ->withCount(['tasks' => fn (Builder $query) => $query->whereNull('parent_id')])
+            ->get(['id', 'project_id', 'name', 'color', 'category', 'position']);
+    }
+
+    /**
+     * Next open root tasks of the previewed project by end date, overdue ones first.
+     *
+     * @return Collection<int, Task>
+     */
+    #[Computed]
+    public function previewUpcomingTasks(): Collection
+    {
+        $project = $this->previewProject;
+
+        if ($project === null) {
+            return new Collection;
+        }
+
+        return $project->rootTasks()
+            ->whereNull('completed_at')
+            ->whereNotNull('ends_on')
+            ->with('status:id,name,color')
+            ->orderBy('ends_on')
+            ->orderBy('id')
+            ->limit(5)
+            ->get(['id', 'uuid', 'project_id', 'status_id', 'name', 'ends_on', 'completed_at']);
     }
 
     private function findProject(string $uuid): Project

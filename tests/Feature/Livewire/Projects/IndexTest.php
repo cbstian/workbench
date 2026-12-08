@@ -1,10 +1,13 @@
 <?php
 
+use App\Enums\ProjectState;
+use App\Enums\StatusCategory;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Projects\Index;
 use App\Models\Account;
 use App\Models\Client;
 use App\Models\Project;
+use App\Models\Task;
 use App\Models\User;
 use Livewire\Livewire;
 
@@ -154,4 +157,72 @@ it('escapes the project name in the trash confirmation dialog', function () {
         ->call('confirmDelete', $project->uuid)
         ->assertDispatched('ts-ui:dialog', fn (string $event, array $params): bool => str_contains($params['title'], '&lt;img')
             && ! str_contains($params['title'], '<img'));
+});
+
+it('shows the state, task progress and overdue tasks of each project', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $active = Project::factory()->for($workspace)->create(['name' => 'Activo', 'due_on' => null]);
+    $done = $active->statuses()->where('category', StatusCategory::Completed)->value('id');
+    Task::factory()->for($active)->create(['ends_on' => today()->subDays(2)]);
+    Task::factory()->for($active)->create(['status_id' => $done]);
+    Task::factory()->subtaskOf(Task::factory()->for($active)->create())->create();
+    Project::factory()->for($workspace)->paused()->create(['name' => 'En pausa']);
+    Project::factory()->for($workspace)->create(['name' => 'Atrasado', 'due_on' => today()->subDay()]);
+
+    $rows = Livewire::actingAs($owner)->test(Index::class)
+        ->assertSeeText(['1/3', '1 vencida'])
+        ->instance()->rows->keyBy('name');
+
+    expect($rows['Activo']->state())->toBe(ProjectState::Active)
+        ->and($rows['En pausa']->state())->toBe(ProjectState::Paused)
+        ->and($rows['Atrasado']->state())->toBe(ProjectState::Overdue);
+});
+
+it('marks a project with every task closed as completed and one without tasks as empty', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $finished = Project::factory()->for($workspace)->create(['name' => 'Terminado', 'due_on' => null]);
+    Task::factory()->for($finished)->create(['status_id' => $finished->statuses()->where('category', StatusCategory::Completed)->value('id')]);
+    Project::factory()->for($workspace)->create(['name' => 'Vacío', 'due_on' => null]);
+
+    $rows = Livewire::actingAs($owner)->test(Index::class)->instance()->rows->keyBy('name');
+
+    expect($rows['Terminado']->state())->toBe(ProjectState::Completed)
+        ->and($rows['Vacío']->state())->toBe(ProjectState::Empty);
+});
+
+it('sorts projects by due date with undated ones last', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    Project::factory()->for($workspace)->create(['name' => 'Sin fecha', 'due_on' => null]);
+    Project::factory()->for($workspace)->create(['name' => 'Tarde', 'due_on' => today()->addMonth()]);
+    Project::factory()->for($workspace)->create(['name' => 'Pronto', 'due_on' => today()->addDay()]);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->set('sort', ['column' => 'due_on', 'direction' => 'asc'])
+        ->assertSeeTextInOrder(['Pronto', 'Tarde', 'Sin fecha']);
+});
+
+it('opens the quick view of a project with its details', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create(['name' => 'Camila Rojas']);
+    $project = Project::factory()->for($workspace)->create(['name' => 'Portal', 'description' => 'Rediseño del portal de pagos']);
+    $project->members()->attach($member);
+    Task::factory()->for($project)->create(['name' => 'Revisar contrato', 'ends_on' => today()->addDays(3)]);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->call('preview', $project->uuid)
+        ->assertSet('showPreview', true)
+        ->assertSeeText(['Rediseño del portal de pagos', 'Tareas por estado', 'Backlog · 1', 'Camila Rojas', 'Revisar contrato', 'Abrir proyecto']);
+});
+
+it('does not open the quick view of a project the member is not assigned to (RN-21)', function () {
+    [, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create();
+    $project = Project::factory()->for($workspace)->create();
+
+    Livewire::actingAs($member)
+        ->test(Index::class)
+        ->call('preview', $project->uuid)
+        ->assertNotFound();
 });
