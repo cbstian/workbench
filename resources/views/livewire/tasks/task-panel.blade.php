@@ -6,7 +6,7 @@
         @if ($this->project)
             @if ($task)
                 <div class="mb-5 flex flex-wrap items-center gap-2 text-sm">
-                    <span class="text-ink-muted">{{ $this->project->icon }} {{ $this->project->name }}</span>
+                    <span class="text-ink-muted"><x-ui.item-icon :value="$this->project->icon" class="align-[-0.125em]" /> {{ $this->project->name }}</span>
                     @if ($task->parent)
                         <span class="text-ink-muted">· Subtarea de
                             <button type="button" class="hover:text-ink hover:underline"

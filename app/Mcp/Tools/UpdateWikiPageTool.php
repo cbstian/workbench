@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Wiki\UpdatePage;
+use App\Rules\ItemIconValue;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -21,7 +22,7 @@ class UpdateWikiPageTool extends WorkbenchTool
         $validated = $request->validate([
             'page' => ['required', 'string'],
             'title' => ['sometimes', 'required', 'string', 'max:255'],
-            'icon' => ['sometimes', 'nullable', 'string', 'max:32'],
+            'icon' => ['sometimes', 'nullable', 'string', new ItemIconValue],
             'body' => ['sometimes', 'nullable', 'string', 'max:200000'],
             ...$this->visibilityRules(),
         ], attributes: [
@@ -74,7 +75,7 @@ class UpdateWikiPageTool extends WorkbenchTool
         return [
             'page' => $schema->string()->description('UUID de la página.')->required(),
             'title' => $schema->string()->description('Nuevo título.'),
-            'icon' => $schema->string()->description('Emoji; null lo quita.'),
+            'icon' => $schema->string()->description('Emoji, o icono SVG "si:<slug>" o "tabler:<nombre>"; null lo quita.'),
             'body' => $schema->string()->description('Contenido completo en Markdown (reemplaza el actual); null lo vacía.'),
             ...$this->visibilitySchema($schema),
         ];

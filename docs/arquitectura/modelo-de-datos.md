@@ -316,7 +316,7 @@ Trigger `client_user_requires_client_role`: la membresía referenciada debe tene
 | `client_id` | `bigint` | sí | FK `(client_id, workspace_id) → clients(id, workspace_id)`; null = sin Cliente (A-04) |
 | `name` | `varchar(255)` | no | |
 | `description` | `text` | sí | |
-| `icon` | `varchar(32)` | sí | emoji o nombre de icono |
+| `icon` | `varchar(64)` | sí | emoji, o icono SVG `si:<slug>` (logo de Simple Icons) o `tabler:<nombre>` (`App\Support\ItemIcon`) |
 | `is_visible_to_client` | `boolean` | no | default `false`. Se registra sin efecto (RN-05) |
 | `priority` | `varchar(16)` | no | default `none`. `CHECK (priority in ('none','low','medium','high','urgent'))`. Prioridad del Proyecto, comparable entre Proyectos; no es `project_priorities` (RN-11) |
 | `due_on` | `date` | sí | fecha de término del Proyecto. Vencido si es anterior a hoy y `paused_at` es null |
@@ -539,7 +539,7 @@ Los ids huérfanos (estado borrado, usuario fuera del equipo) se ignoran al leer
 | `project_id` | `bigint` | sí | FK `(project_id, workspace_id) → projects(id, workspace_id)`; **null = wiki del Workspace** |
 | `parent_id` | `bigint → pages` restrict | sí | subpáginas sin límite de niveles |
 | `title` | `varchar(255)` | no | |
-| `icon` | `varchar(32)` | sí | |
+| `icon` | `varchar(64)` | sí | igual que `projects.icon` |
 | `body` | `text` | sí | contenido del editor (HTML saneado) |
 | `is_visible_to_client` | `boolean` | no | default `false` (RN-05) |
 | `position` | `bigint` | no | orden entre hermanas |

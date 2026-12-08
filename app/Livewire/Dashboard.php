@@ -10,6 +10,7 @@ use App\Models\ProjectPriority;
 use App\Models\Task;
 use App\Models\Workspace;
 use App\Support\CurrentWorkspace;
+use App\Support\ItemIcon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -423,7 +424,7 @@ class Dashboard extends Component
             ->take(3)
             ->map(fn (Task $task): array => [
                 'label' => $task->name,
-                'meta' => trim($task->project->icon.' '.$task->project->name),
+                'meta' => trim(app(ItemIcon::class)->emoji($task->project->icon).' '.$task->project->name),
                 'href' => route('tasks.show', $task),
             ])
             ->all();
@@ -449,7 +450,7 @@ class Dashboard extends Component
             'description' => 'Vencidos o con término en los próximos '.self::UPCOMING_DAYS.' días.',
             'count' => $projects->count(),
             'examples' => $projects->take(3)->map(fn (Project $project): array => [
-                'label' => trim($project->icon.' '.$project->name),
+                'label' => trim(app(ItemIcon::class)->emoji($project->icon).' '.$project->name),
                 'meta' => $project->due_on->isPast() && ! $project->due_on->isToday()
                     ? 'Venció el '.$project->due_on->translatedFormat('j M')
                     : 'Vence '.($project->due_on->isToday() ? 'hoy' : 'el '.$project->due_on->translatedFormat('l j')),

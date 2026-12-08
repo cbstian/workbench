@@ -5,6 +5,7 @@ namespace App\Livewire\Concerns;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Workspace;
+use App\Support\ItemIcon;
 use Illuminate\Support\Collection;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
@@ -61,7 +62,7 @@ trait WithWikiTree
                 }
 
                 $options[] = [
-                    'label' => str_repeat('— ', $depth).trim(($node['page']->icon ?? '').' '.$node['page']->title),
+                    'label' => str_repeat('— ', $depth).trim((app(ItemIcon::class)->emoji($node['page']->icon) ?? '').' '.$node['page']->title),
                     'value' => $node['page']->id,
                 ];
 

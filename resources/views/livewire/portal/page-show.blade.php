@@ -40,7 +40,7 @@
                             @foreach ($this->children as $child)
                                 <a href="{{ route('portal.pages.show', $child) }}" wire:navigate wire:key="portal-child-{{ $child->id }}"
                                    class="flex items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink transition-colors hover:bg-hover">
-                                    <span aria-hidden="true">{{ $child->icon ?? '📄' }}</span>
+                                    <x-ui.item-icon :value="$child->icon" fallback="📄" />
                                     <span class="truncate">{{ $child->title }}</span>
                                 </a>
                             @endforeach

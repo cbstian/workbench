@@ -25,7 +25,7 @@
              striped>
         @interact('column_name', $row)
             <a href="{{ route('projects.show', $row) }}" wire:navigate class="flex items-center gap-2.5 hover:underline">
-                <span class="text-base leading-none" aria-hidden="true">{{ $row->icon }}</span>
+                <x-ui.item-icon :value="$row->icon" class="text-base" />
                 <span class="font-medium text-ink">{{ $row->name }}</span>
             </a>
         @endinteract

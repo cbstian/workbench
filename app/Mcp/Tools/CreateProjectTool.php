@@ -6,6 +6,7 @@ use App\Actions\Projects\CreateProject;
 use App\Actions\Projects\SetProjectPause;
 use App\Enums\ProjectPriorityLevel;
 use App\Models\Project;
+use App\Rules\ItemIconValue;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -20,7 +21,7 @@ class CreateProjectTool extends WorkbenchTool
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'client' => ['nullable', 'string', 'max:255'],
             'is_visible_to_client' => ['nullable', 'boolean'],
             'priority' => ['nullable', 'string', 'max:32'],
@@ -82,7 +83,7 @@ class CreateProjectTool extends WorkbenchTool
         return [
             'name' => $schema->string()->description('Nombre del proyecto.')->required(),
             'description' => $schema->string()->description('Descripción en Markdown.'),
-            'icon' => $schema->string()->description('Emoji del proyecto. Si se omite, se usa 📁.'),
+            'icon' => $schema->string()->description('Emoji del proyecto, o un icono SVG: logo de tecnología "si:<slug de Simple Icons>" (p. ej. si:laravel) o icono técnico "tabler:<nombre de Tabler>" (p. ej. tabler:database). Si se omite, se usa 📁.'),
             'client' => $schema->string()->description('Nombre (o UUID) de un cliente de este espacio. Vacío para no asociar cliente.'),
             'is_visible_to_client' => $schema->boolean()->description('Si el cliente puede ver el proyecto en su portal.')->default(false),
             'priority' => $schema->string()->description('Prioridad del proyecto en el tablero: none, low, medium, high, urgent, o Ninguna, Baja, Media, Alta, Urgente.'),

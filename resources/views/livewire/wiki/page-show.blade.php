@@ -94,7 +94,7 @@
                             @foreach ($this->subpages as $subpage)
                                 <li wire:key="subpage-{{ $subpage->id }}">
                                     <a href="{{ route('pages.show', $subpage) }}" wire:navigate class="flex items-center gap-3 px-3 py-2 hover:bg-hover">
-                                        <span aria-hidden="true">{{ $subpage->icon ?? '📄' }}</span>
+                                        <x-ui.item-icon :value="$subpage->icon" fallback="📄" />
                                         <span class="min-w-0 flex-1 truncate text-sm text-ink">{{ $subpage->title }}</span>
                                         <span class="text-xs text-ink-subtle">{{ $subpage->updated_at->diffForHumans() }}</span>
                                     </a>

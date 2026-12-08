@@ -8,6 +8,7 @@ use App\Models\Page;
 use App\Models\Project;
 use App\Models\WikiLabel;
 use App\Models\Workspace;
+use App\Rules\ItemIconValue;
 use App\Support\CurrentWorkspace;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -131,7 +132,7 @@ class Index extends Component
 
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'parentId' => ['nullable', 'integer', 'in:'.$this->treePageIds()->implode(',')],
         ], attributes: ['title' => 'título', 'icon' => 'icono', 'parentId' => 'página padre']);
 

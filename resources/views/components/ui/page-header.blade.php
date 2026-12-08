@@ -1,11 +1,11 @@
 {{--
     Page title block (Notion-style large heading) with optional breadcrumbs,
-    icon (emoji), description and an actions slot on the right.
+    icon (emoji or SVG icon), description and an actions slot on the right.
 
     Props:
     - title:       page heading.
     - description: optional line below the title.
-    - icon:        optional emoji shown before the title (e.g. a project icon).
+    - icon:        optional emoji or `set:name` icon before the title (e.g. a project icon).
     - breadcrumbs: optional list of ['label' => …, 'link' => …] (last item = current page).
 
     Slots:
@@ -50,7 +50,7 @@
         <div class="min-w-0 space-y-1">
             <h1 class="flex items-center gap-3 text-3xl font-bold tracking-tight text-ink">
                 @if ($icon)
-                    <span class="leading-none" aria-hidden="true">{{ $icon }}</span>
+                    <x-ui.item-icon :value="$icon" />
                 @endif
                 <span class="min-w-0 break-words">{{ $title }}</span>
             </h1>

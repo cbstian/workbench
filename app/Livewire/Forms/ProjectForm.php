@@ -9,6 +9,7 @@ use App\Models\Client;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Rules\ItemIconValue;
 use Illuminate\Validation\Rule;
 use Livewire\Form;
 
@@ -72,7 +73,7 @@ class ProjectForm extends Form
         return [
             'name' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'client_id' => ['nullable', 'integer', Rule::exists(Client::class, 'id')->where('workspace_id', $this->workspace?->id)->whereNull('deleted_at')],
             'is_visible_to_client' => ['boolean'],
             'priority' => ['required', Rule::enum(ProjectPriorityLevel::class)],

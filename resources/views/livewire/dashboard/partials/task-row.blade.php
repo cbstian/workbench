@@ -27,7 +27,7 @@
             @endif
         </div>
         <p class="truncate text-xs text-ink-muted">
-            <a href="{{ route('projects.show', $task->project) }}" wire:navigate class="hover:text-ink hover:underline">{{ $task->project->icon }} {{ $task->project->name }}</a>
+            <a href="{{ route('projects.show', $task->project) }}" wire:navigate class="hover:text-ink hover:underline"><x-ui.item-icon :value="$task->project->icon" class="align-[-0.125em]" /> {{ $task->project->name }}</a>
             @if ($task->parent)
                 · en <a href="{{ route('tasks.show', $task->parent) }}" wire:navigate class="hover:text-ink hover:underline">{{ $task->parent->name }}</a>
             @endif

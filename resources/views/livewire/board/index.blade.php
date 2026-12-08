@@ -27,7 +27,7 @@
         <ul class="flex flex-wrap gap-2">
             @foreach ($this->hiddenProjects as $hidden)
                 <li wire:key="hidden-{{ $hidden->id }}" class="flex items-center gap-2 rounded-full border border-line bg-surface px-2 py-1 text-xs text-ink">
-                    <span>{{ $hidden->icon }} {{ $hidden->name }}</span>
+                    <span><x-ui.item-icon :value="$hidden->icon" class="align-[-0.125em]" /> {{ $hidden->name }}</span>
                     <button type="button" wire:click="showProject('{{ $hidden->uuid }}')" class="text-ink-muted hover:text-ink">Mostrar</button>
                 </li>
             @endforeach
@@ -136,7 +136,7 @@
                                                'line-clamp-2 min-w-0 flex-1 text-xs leading-snug font-medium hover:underline',
                                                'text-ink' => ! $project->isPaused(),
                                                'text-ink-muted' => $project->isPaused(),
-                                           ])>{{ $project->icon }} {{ $project->name }}</a>
+                                           ])><x-ui.item-icon :value="$project->icon" class="align-[-0.125em]" /> {{ $project->name }}</a>
                                     </div>
 
                                     <div class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">

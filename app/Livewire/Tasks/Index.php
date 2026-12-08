@@ -10,6 +10,7 @@ use App\Models\Client;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
+use App\Support\ItemIcon;
 use App\Support\TaskCalendar;
 use App\Support\TaskFilters;
 use Illuminate\Contracts\View\View;
@@ -370,7 +371,7 @@ class Index extends Component
     public function projectOptions(): array
     {
         return $this->visibleProjects
-            ->map(fn (Project $project): array => ['label' => trim($project->icon.' '.$project->name), 'value' => $project->id])
+            ->map(fn (Project $project): array => ['label' => trim(app(ItemIcon::class)->emoji($project->icon).' '.$project->name), 'value' => $project->id])
             ->values()
             ->all();
     }

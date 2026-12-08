@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Projects\SetProjectPause;
+use App\Rules\ItemIconValue;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -20,7 +21,7 @@ class UpdateProjectTool extends WorkbenchTool
             'project' => ['required', 'string'],
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['nullable', 'string', 'max:5000'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'client' => ['nullable', 'string', 'max:255'],
             'is_visible_to_client' => ['nullable', 'boolean'],
             'priority' => ['nullable', 'string', 'max:32'],
@@ -81,7 +82,7 @@ class UpdateProjectTool extends WorkbenchTool
             'project' => $schema->string()->description('UUID del proyecto.')->required(),
             'name' => $schema->string()->description('Nuevo nombre.'),
             'description' => $schema->string()->description('Descripción en Markdown. null para vaciarla.'),
-            'icon' => $schema->string()->description('Emoji del proyecto. null para quitarlo.'),
+            'icon' => $schema->string()->description('Emoji del proyecto, o un icono SVG "si:<slug>" (logo, p. ej. si:docker) o "tabler:<nombre>" (p. ej. tabler:server). null para quitarlo.'),
             'client' => $schema->string()->description('Nombre (o UUID) de un cliente de este espacio. null para desasociarlo.'),
             'is_visible_to_client' => $schema->boolean()->description('Si el cliente puede ver el proyecto en su portal.'),
             'priority' => $schema->string()->description('Prioridad del proyecto en el tablero: none, low, medium, high, urgent, o su nombre en español.'),

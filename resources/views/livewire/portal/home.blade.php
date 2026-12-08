@@ -49,7 +49,7 @@
                                     </span>
                                     <span class="min-w-0 flex-1">
                                         <span class="block truncate text-sm text-ink">{{ $task->name }}</span>
-                                        <span class="block truncate text-xs text-ink-muted">{{ $task->project->icon }} {{ $task->project->name }}</span>
+                                        <span class="block truncate text-xs text-ink-muted"><x-ui.item-icon :value="$task->project->icon" class="align-[-0.125em]" /> {{ $task->project->name }}</span>
                                     </span>
                                     @if ($task->ends_on->isToday())
                                         <span class="shrink-0 rounded-md bg-today px-1.5 py-0.5 text-[11px] font-medium text-ink">Hoy</span>

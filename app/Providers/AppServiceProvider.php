@@ -6,6 +6,7 @@ use App\Http\Middleware\EnsureUserIsActive;
 use App\Models\User;
 use App\Support\ClientPortal;
 use App\Support\CurrentWorkspace;
+use App\Support\ItemIcon;
 use App\Support\McpAccess;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
@@ -20,6 +21,7 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(CurrentWorkspace::class);
+        $this->app->singleton(ItemIcon::class);
     }
 
     /**

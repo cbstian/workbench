@@ -6,7 +6,7 @@
     <span class="absolute inset-x-0 top-0 h-1 bg-accent" @if ($client->color) style="background-color: {{ $client->color }}" @endif aria-hidden="true"></span>
 
     <div class="flex items-start gap-3">
-        <span class="flex size-11 shrink-0 items-center justify-center rounded-lg bg-hover text-2xl" aria-hidden="true">{{ $project->icon ?? '📁' }}</span>
+        <x-ui.item-icon :value="$project->icon" fallback="📁" class="size-11 rounded-lg bg-hover text-2xl" />
         <div class="min-w-0 flex-1">
             <h3 class="truncate text-base font-semibold text-ink group-hover:underline">{{ $project->name }}</h3>
             @if ($project->description)

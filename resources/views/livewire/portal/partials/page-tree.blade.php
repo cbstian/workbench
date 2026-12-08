@@ -12,7 +12,7 @@
                    'bg-active font-medium text-ink' => $activeId === $page->id,
                    'text-ink-muted hover:bg-hover hover:text-ink' => $activeId !== $page->id,
                ])>
-                <span class="shrink-0" aria-hidden="true">{{ $page->icon ?? '📄' }}</span>
+                <x-ui.item-icon :value="$page->icon" fallback="📄" />
                 <span class="truncate">{{ $page->title }}</span>
             </a>
         </li>

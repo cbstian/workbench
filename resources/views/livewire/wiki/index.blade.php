@@ -43,7 +43,7 @@
                             @foreach ($this->results as $result)
                                 <li wire:key="result-{{ $result->id }}">
                                     <a href="{{ route('pages.show', $result) }}" wire:navigate class="flex items-center gap-3 px-3 py-2.5 hover:bg-hover">
-                                        <span aria-hidden="true">{{ $result->icon ?? '📄' }}</span>
+                                        <x-ui.item-icon :value="$result->icon" fallback="📄" />
                                         <span class="min-w-0 flex-1 truncate text-sm text-ink">{{ $result->title }}</span>
                                         @foreach ($result->labels as $resultLabel)
                                             <x-app.color-tag :color="$resultLabel->color" :text="$resultLabel->name" />

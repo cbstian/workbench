@@ -45,7 +45,7 @@ Reglas:
 | `<x-app.sidebar>` | Barra lateral colapsable (escritorio) y off-canvas (móvil), dibujada desde `config/navigation.php` |
 | `<x-app.sidebar-init>` | Script en `<head>` que aplica el estado colapsado antes de pintar. Solo en `layouts::app` |
 | `<x-app.nav-group>` | Grupo contraíble de ítems; filtra por ruta existente y `can`; dibuja sublistas (`children`). Props: `label`, `items` |
-| `<x-app.nav-item>` | Ítem de navegación. Props: `href`, `icon` (Heroicons) o `emoji`, `active` |
+| `<x-app.nav-item>` | Ítem de navegación. Props: `href`, `icon` (Heroicons) o `emoji` (icono de proyecto, ver `<x-ui.item-icon>`), `active` |
 | `<x-app.topbar>` | Barra superior: botón de sidebar, título, tema y menú de usuario. Prop: `title` |
 | `<x-app.user-menu>` | Dropdown con nombre/correo, Ajustes, selector de tema y cerrar sesión |
 | `<x-app.avatar>` | Avatar de iniciales. Prop: `name` |
@@ -64,7 +64,9 @@ Agregar una sección al menú: **no se edita el sidebar**, se agrega una entrada
 | Componente | Descripción | Ejemplo |
 | --- | --- | --- |
 | `<x-ui.page>` | Raíz de toda página: ancho (`full`, `wide`, `narrow`) y ritmo vertical | `<x-ui.page width="narrow">…</x-ui.page>` |
-| `<x-ui.page-header>` | Título grande, `description`, `icon` (emoji), `breadcrumbs` y slot `actions` | `<x-ui.page-header title="Proyectos" description="…"><x-slot:actions>…</x-slot:actions></x-ui.page-header>` |
+| `<x-ui.page-header>` | Título grande, `description`, `icon` (emoji o `set:nombre`), `breadcrumbs` y slot `actions` | `<x-ui.page-header title="Proyectos" description="…"><x-slot:actions>…</x-slot:actions></x-ui.page-header>` |
+| `<x-ui.item-icon>` | Icono de un proyecto o página: emoji como texto, o SVG para `si:<slug>` (logo de Simple Icons en su color oficial) y `tabler:<nombre>` (color del texto). Toma el tamaño de la fuente. Props: `value`, `fallback` | `<x-ui.item-icon :value="$project->icon" fallback="📁" />` |
+| `<x-ui.icon-picker>` | Selector de icono con pestañas Emojis, Tecnologías (Simple Icons) y Técnicos (Tabler); busca en la ruta `item-icons.search`. Props: `label`, `placeholder` | `<x-ui.icon-picker wire:model="form.icon" placeholder="📁" />` |
 | `<x-ui.section>` | Bloque con título chico, `description` y slot `actions` | `<x-ui.section title="Actividad reciente">…</x-ui.section>` |
 | `<x-ui.empty-state>` | Estado vacío. Props: `icon`, `title`, `description`; slot para la acción | `<x-ui.empty-state title="Aún no hay proyectos" />` |
 | `<x-ui.stat>` | Tarjeta de cifra. Props: `label`, `value`, `hint` | `<x-ui.stat label="Proyectos" :value="36" />` |

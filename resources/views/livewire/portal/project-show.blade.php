@@ -213,7 +213,7 @@
                     @foreach ($this->pages as $page)
                         <a href="{{ route('portal.pages.show', $page) }}" wire:navigate wire:key="portal-doc-{{ $page->id }}"
                            class="group flex items-start gap-3 rounded-xl border border-line bg-surface p-4 transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-sm">
-                            <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-hover text-lg" aria-hidden="true">{{ $page->icon ?? '📄' }}</span>
+                            <x-ui.item-icon :value="$page->icon" fallback="📄" class="size-9 rounded-lg bg-hover text-lg" />
                             <span class="min-w-0">
                                 <span class="block truncate text-sm font-medium text-ink group-hover:underline">{{ $page->title }}</span>
                                 <span class="block text-xs text-ink-subtle">Actualizada {{ $page->updated_at->diffForHumans() }}</span>

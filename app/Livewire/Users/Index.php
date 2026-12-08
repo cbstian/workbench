@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Models\WorkspaceMember;
 use App\Support\Impersonation;
+use App\Support\ItemIcon;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -170,7 +171,7 @@ class Index extends Component
             ->when($this->scopedProjectIds !== null, fn ($query) => $query->whereKey($this->scopedProjectIds))
             ->orderBy('name')
             ->get(['id', 'name', 'icon'])
-            ->map(fn ($project): array => ['label' => trim(($project->icon ?? '').' '.$project->name), 'value' => $project->id])
+            ->map(fn ($project): array => ['label' => trim((app(ItemIcon::class)->emoji($project->icon) ?? '').' '.$project->name), 'value' => $project->id])
             ->all();
     }
 

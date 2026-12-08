@@ -8,7 +8,7 @@
 import { registerSidebar } from './modules/sidebar';
 import { registerChart } from './modules/chart';
 import { registerHtmlState } from './modules/html-state';
-import { registerEmojiPicker } from './modules/emoji-picker';
+import { registerIconPicker } from './modules/icon-picker';
 import { registerPalette } from './modules/palette';
 import { registerMentions } from './modules/mentions';
 
@@ -18,7 +18,7 @@ registerPalette();
 document.addEventListener('alpine:init', () => {
     registerSidebar(window.Alpine);
     registerChart(window.Alpine);
-    registerEmojiPicker(window.Alpine);
+    registerIconPicker(window.Alpine);
     registerMentions(window.Alpine);
 });
 

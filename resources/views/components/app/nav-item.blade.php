@@ -4,7 +4,7 @@
     Props:
     - href:   destination URL (use route()).
     - icon:   Heroicons name rendered through TallStackUI <x-icon>.
-    - emoji:  alternative to `icon` (e.g. a project's icon).
+    - emoji:  alternative to `icon`: a project's icon, emoji or `set:name` (<x-ui.item-icon>).
     - active: highlights the item for the current section.
 --}}
 @props([
@@ -23,7 +23,7 @@
        'text-ink-muted hover:bg-hover hover:text-ink' => ! $active,
    ]) }}>
     @if ($emoji)
-        <span class="flex size-[18px] shrink-0 items-center justify-center text-[15px] leading-none" aria-hidden="true">{{ $emoji }}</span>
+        <x-ui.item-icon :value="$emoji" class="size-[18px] text-[15px]" />
     @elseif ($icon)
         <x-icon :icon="$icon" @class(['size-[18px] shrink-0', 'text-ink' => $active, 'text-ink-subtle group-hover:text-ink-muted' => ! $active]) />
     @endif

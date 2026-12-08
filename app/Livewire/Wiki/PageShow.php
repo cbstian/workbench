@@ -12,6 +12,7 @@ use App\Models\PageActivity;
 use App\Models\Project;
 use App\Models\WikiLabel;
 use App\Models\Workspace;
+use App\Rules\ItemIconValue;
 use App\Support\CurrentWorkspace;
 use Closure;
 use Illuminate\Contracts\View\View;
@@ -185,7 +186,7 @@ class PageShow extends Component
 
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'body' => ['nullable', 'string', 'max:200000'],
             'isVisibleToClient' => ['boolean'],
             'clientIds' => ['array'],

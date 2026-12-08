@@ -68,7 +68,7 @@
                                     class="cursor-pointer rounded-md border border-line bg-surface p-2.5 shadow-xs transition-colors hover:border-line-strong active:cursor-grabbing">
                                     <div class="mb-1 flex items-center gap-2 text-xs">
                                         <a href="{{ route('projects.show', $task->project) }}" wire:navigate x-on:click.stop
-                                           class="min-w-0 flex-1 truncate text-ink-muted hover:text-ink hover:underline">{{ $task->project->icon }} {{ $task->project->name }}</a>
+                                           class="min-w-0 flex-1 truncate text-ink-muted hover:text-ink hover:underline"><x-ui.item-icon :value="$task->project->icon" class="align-[-0.125em]" /> {{ $task->project->name }}</a>
                                         <x-app.color-tag :color="$task->status->color" :text="$task->status->name" />
                                     </div>
 
@@ -137,7 +137,7 @@
                                     </td>
                                     <td class="max-w-56 px-4 py-2.5">
                                         <a href="{{ route('projects.show', $task->project) }}" wire:navigate
-                                           class="block truncate text-ink-muted hover:text-ink hover:underline">{{ $task->project->icon }} {{ $task->project->name }}</a>
+                                           class="block truncate text-ink-muted hover:text-ink hover:underline"><x-ui.item-icon :value="$task->project->icon" class="align-[-0.125em]" /> {{ $task->project->name }}</a>
                                     </td>
                                     <td class="px-4 py-2.5"><x-app.color-tag :color="$task->status->color" :text="$task->status->name" /></td>
                                     <td class="px-4 py-2.5"><x-app.color-tag :color="$task->priority->color" :text="$task->priority->name" /></td>
@@ -212,7 +212,7 @@
                                            title="Término de {{ $dueProject->name }}"
                                            class="flex items-center gap-1 truncate rounded px-1.5 py-0.5 text-xs font-medium text-ink-muted hover:bg-hover hover:text-ink">
                                             <x-icon icon="flag" class="size-3 shrink-0" />
-                                            <span class="truncate">{{ $dueProject->icon }} {{ $dueProject->name }}</span>
+                                            <span class="truncate"><x-ui.item-icon :value="$dueProject->icon" class="align-[-0.125em]" /> {{ $dueProject->name }}</span>
                                         </a>
                                     @endforeach
 
@@ -222,7 +222,7 @@
                                            @class(['flex items-center gap-1 truncate rounded border border-line bg-surface px-1.5 py-0.5 text-xs hover:bg-hover', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                             <span class="size-1.5 shrink-0 rounded-full bg-ink-subtle" @if ($task->status->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
                                             @if ($task->project->icon)
-                                                <span class="shrink-0">{{ $task->project->icon }}</span>
+                                                <x-ui.item-icon :value="$task->project->icon" />
                                             @endif
                                             <span class="truncate">{{ $task->name }}</span>
                                         </x-app.task-link>

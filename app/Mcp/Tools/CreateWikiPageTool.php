@@ -3,6 +3,7 @@
 namespace App\Mcp\Tools;
 
 use App\Actions\Wiki\CreatePage;
+use App\Rules\ItemIconValue;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
 use Laravel\Mcp\Request;
@@ -20,7 +21,7 @@ class CreateWikiPageTool extends WorkbenchTool
             'project' => ['nullable', 'string'],
             'parent_page' => ['nullable', 'string'],
             'title' => ['required', 'string', 'max:255'],
-            'icon' => ['nullable', 'string', 'max:32'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'body' => ['nullable', 'string', 'max:200000'],
             ...$this->visibilityRules(),
         ], attributes: [
@@ -76,7 +77,7 @@ class CreateWikiPageTool extends WorkbenchTool
             'project' => $schema->string()->description('UUID del proyecto. Si se omite (y no hay parent_page), se usa la wiki del espacio de trabajo.'),
             'parent_page' => $schema->string()->description('UUID de la página padre; la nueva página queda en su misma wiki.'),
             'title' => $schema->string()->description('Título de la página.')->required(),
-            'icon' => $schema->string()->description('Emoji opcional.'),
+            'icon' => $schema->string()->description('Opcional: emoji, o icono SVG "si:<slug>" (logo, p. ej. si:postgresql) o "tabler:<nombre>" (p. ej. tabler:book).'),
             'body' => $schema->string()->description('Contenido en Markdown.'),
             ...$this->visibilitySchema($schema),
         ];

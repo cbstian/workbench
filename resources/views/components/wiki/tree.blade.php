@@ -22,7 +22,7 @@
                    'bg-active font-medium text-ink' => $activeId === $node['page']->id,
                    'text-ink-muted hover:bg-hover hover:text-ink' => $activeId !== $node['page']->id,
                ])>
-                <span class="w-4 shrink-0 text-center text-[13px] leading-none" aria-hidden="true">{{ $node['page']->icon ?? '📄' }}</span>
+                <x-ui.item-icon :value="$node['page']->icon" fallback="📄" class="w-4 text-[13px]" />
                 <span class="truncate">{{ $node['page']->title }}</span>
             </a>
 
