@@ -25,6 +25,7 @@ use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskRecurrence;
 use App\Models\User;
 use App\Models\Workspace;
 use Laravel\Mcp\Server\Testing\PendingTestResponse;
@@ -72,6 +73,43 @@ it('lets the super admin reach every project of the workspace', function () {
     mcpAs($owner, $workspace)->tool(ListProjectsTool::class)
         ->assertOk()
         ->assertSee(['Sitio web', 'Proyecto ajeno']);
+});
+
+it('reports the project state, task progress and, to the super admin, the organizations and workspace wiki', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'admin' => $admin, 'project' => $project, 'otherProject' => $otherProject] = mcpWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Andes']);
+    $project->update(['due_on' => null]);
+    $otherProject->update(['due_on' => null]);
+    Task::factory()->for($project)->create(['status_id' => $project->statuses()->where('category', StatusCategory::Completed)->value('id')]);
+    Task::factory()->for($project)->create(['starts_on' => null, 'ends_on' => null]);
+
+    mcpAs($owner, $workspace)->tool(ListProjectsTool::class)
+        ->assertOk()
+        ->assertSee([
+            '"can_use_workspace_wiki":true',
+            '"organizations":[{"uuid":"'.$client->uuid.'","name":"Andes","can_use_wiki":true}]',
+            '"state":"active"',
+            '"tasks":{"total":2,"closed":1,"overdue":0}',
+            '"state":"empty"',
+        ]);
+
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)
+        ->assertOk()
+        ->assertSee(['"can_use_workspace_wiki":false', '"organizations":[]']);
+});
+
+it('shows the recurrence of a recurring task', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $recurrence = TaskRecurrence::factory()->for($project)->paused()->create();
+    $task = Task::factory()->for($project)->create(['recurrence_id' => $recurrence->id, 'occurrence_on' => today()]);
+    $single = Task::factory()->for($project)->create();
+
+    mcpAs($admin, $workspace)->tool(GetTaskTool::class, ['task' => $task->uuid])
+        ->assertOk()
+        ->assertSee(['"recurrence":{"schedule":"', '"paused":true', '"next_occurrence_on":"'.today()->toDateString().'"']);
+
+    mcpAs($admin, $workspace)->tool(GetTaskTool::class, ['task' => $single->uuid])
+        ->assertSee('"recurrence":null');
 });
 
 it('creates a task with names for status, priority and labels and emails for assignees', function () {

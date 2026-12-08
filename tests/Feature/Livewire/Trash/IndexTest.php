@@ -3,6 +3,7 @@
 use App\Enums\WorkspaceRole;
 use App\Livewire\Trash\Index;
 use App\Models\Client;
+use App\Models\Page;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -93,6 +94,20 @@ it('asks to restore the project first before one of its tasks', function () {
         ->assertHasErrors('item');
 
     expect($task->fresh()->trashed())->toBeTrue();
+});
+
+it('asks to restore the organization first before a page of its wiki', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $client = Client::factory()->for($workspace)->create();
+    $page = Page::factory()->forClient($client)->create();
+    $page->delete();
+    $client->delete();
+
+    Livewire::actingAs($owner)->test(Index::class)
+        ->call('restore', 'page', $page->id)
+        ->assertHasErrors('item');
+
+    expect($page->fresh()->trashed())->toBeTrue();
 });
 
 it('cannot restore elements of another workspace', function () {

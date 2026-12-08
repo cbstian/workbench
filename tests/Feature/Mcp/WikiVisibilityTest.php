@@ -205,6 +205,81 @@ it('lets only who can edit the page change its visibility, scoped to the workspa
     }
 });
 
+it('lists and creates pages in the own wiki of an organization', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'client' => $client, 'clientUser' => $clientUser] = wikiVisibilitySetup();
+    Page::factory()->create(['workspace_id' => $workspace->id, 'title' => 'Del espacio']);
+
+    wikiMcpAs($owner, $workspace)->tool(CreateWikiPageTool::class, ['organization' => 'Andes Café', 'title' => 'Bienvenida', 'is_visible_to_client' => true])
+        ->assertOk()
+        ->assertSee(['"organization":{"uuid":"'.$client->uuid.'"', '"effectively_visible":true']);
+
+    $root = Page::query()->where('title', 'Bienvenida')->sole();
+
+    wikiMcpAs($owner, $workspace)->tool(CreateWikiPageTool::class, ['parent_page' => $root->uuid, 'title' => 'Contactos', 'is_visible_to_client' => true])
+        ->assertOk();
+
+    $subpage = Page::query()->where('title', 'Contactos')->sole();
+
+    expect($root->client_id)->toBe($client->id)
+        ->and($root->project_id)->toBeNull()
+        ->and($subpage->client_id)->toBe($client->id)
+        ->and($subpage->parent_id)->toBe($root->id)
+        ->and(app(ClientPortal::class)->canSeePage($clientUser, $subpage))->toBeTrue();
+
+    wikiMcpAs($owner, $workspace)->tool(ListWikiPagesTool::class, ['organization' => $client->uuid])
+        ->assertOk()
+        ->assertSee(['"wiki":"Andes Café"', '"title":"Bienvenida"', '"title":"Contactos"', '"effectively_visible":true'])
+        ->assertDontSee(['Del espacio', 'shared_with_clients']);
+
+    wikiMcpAs($owner, $workspace)->tool(ListWikiPagesTool::class)
+        ->assertSee('Del espacio')
+        ->assertDontSee('Bienvenida');
+});
+
+it('warns when an organization page sits under a hidden parent', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'client' => $client] = wikiVisibilitySetup();
+    $hidden = Page::factory()->forClient($client)->create(['title' => 'Interna']);
+
+    wikiMcpAs($owner, $workspace)->tool(CreateWikiPageTool::class, ['parent_page' => $hidden->uuid, 'title' => 'Manual', 'is_visible_to_client' => true])
+        ->assertOk()
+        ->assertSee(['"effectively_visible":false', 'su página padre «Interna»', 'los usuarios de la organización no la verán']);
+
+    wikiMcpAs($owner, $workspace)->tool(ListWikiPagesTool::class, ['organization' => 'Andes Café'])
+        ->assertSee('"title":"Manual","icon":null,"parent_page":"'.$hidden->uuid.'","is_visible_to_client":true,"effectively_visible":false');
+});
+
+it('validates the organization wiki inputs', function () {
+    ['workspace' => $workspace, 'owner' => $owner, 'client' => $client, 'project' => $project] = wikiVisibilitySetup();
+    $page = Page::factory()->forClient($client)->create();
+
+    wikiMcpAs($owner, $workspace)->tool(CreateWikiPageTool::class, ['project' => $project->uuid, 'organization' => 'Andes Café', 'title' => 'Doble'])
+        ->assertHasErrors(['Indica project o organization, no ambos']);
+
+    wikiMcpAs($owner, $workspace)->tool(ListWikiPagesTool::class, ['organization' => 'Fantasma'])
+        ->assertHasErrors(['No encontré la organización (client) «Fantasma»']);
+
+    wikiMcpAs($owner, $workspace)->tool(UpdateWikiPageTool::class, ['page' => $page->uuid, 'shared_with_clients' => ['Andes Café']])
+        ->assertHasErrors(['En una página de organización usa is_visible_to_client']);
+
+    expect(Page::query()->where('title', 'Doble')->exists())->toBeFalse();
+});
+
+it('keeps organization wikis for the super admin', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'client' => $client] = wikiVisibilitySetup();
+    $page = Page::factory()->forClient($client)->create();
+
+    wikiMcpAs($admin, $workspace)->tool(ListWikiPagesTool::class, ['organization' => 'Andes Café'])
+        ->assertHasErrors(['La wiki de una organización solo está disponible para el Super admin.']);
+
+    wikiMcpAs($admin, $workspace)->tool(CreateWikiPageTool::class, ['organization' => 'Andes Café', 'title' => 'Intrusa'])
+        ->assertHasErrors(['La wiki de una organización solo está disponible para el Super admin.']);
+
+    wikiMcpAs($admin, $workspace)->tool(CreateWikiPageTool::class, ['parent_page' => $page->uuid, 'title' => 'Intrusa'])
+        ->assertHasErrors(["No encontré la página «{$page->uuid}» o no tienes acceso."]);
+
+    expect(Page::query()->where('title', 'Intrusa')->exists())->toBeFalse();
+});
+
 it('registers the update-wiki-page tool', function () {
     $tools = collect((new ReflectionProperty(WorkbenchServer::class, 'tools'))->getDefaultValue())
         ->map(fn (string $tool): string => class_basename($tool));
