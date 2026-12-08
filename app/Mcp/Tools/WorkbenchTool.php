@@ -209,6 +209,8 @@ abstract class WorkbenchTool extends Tool
     protected function projectSummary(Project $project): array
     {
         $project->loadMissing(['client', 'statuses', 'priorities', 'taskLabels', 'members']);
+        $this->loadTaskCounts($project);
+        $state = $project->state();
 
         return [
             'uuid' => $project->uuid,
@@ -220,6 +222,13 @@ abstract class WorkbenchTool extends Tool
             'is_visible_to_client' => $project->is_visible_to_client,
             'paused' => $project->isPaused(),
             'due_on' => $project->due_on?->toDateString(),
+            'state' => $state->value,
+            'state_label' => $state->label(),
+            'tasks' => [
+                'total' => (int) $project->getAttribute('tasks_count'),
+                'closed' => (int) $project->getAttribute('closed_tasks_count'),
+                'overdue' => (int) $project->getAttribute('open_overdue_tasks_count'),
+            ],
             'statuses' => $project->statuses->map(fn ($status): array => [
                 'name' => $status->name,
                 'category' => $status->category->value,
@@ -241,13 +250,31 @@ abstract class WorkbenchTool extends Tool
     }
 
     /**
+     * Root-task counts behind the project state, when the query did not load
+     * them with withTaskCounts().
+     */
+    private function loadTaskCounts(Project $project): void
+    {
+        if (array_key_exists('tasks_count', $project->getAttributes())) {
+            return;
+        }
+
+        $counts = Project::query()->whereKey($project->id)->withTaskCounts()->first(['id']);
+
+        foreach (['tasks_count', 'closed_tasks_count', 'open_overdue_tasks_count'] as $attribute) {
+            $project->setAttribute($attribute, (int) $counts?->getAttribute($attribute));
+        }
+    }
+
+    /**
      * Short description of a task for tool responses.
      *
      * @return array<string, mixed>
      */
     protected function taskSummary(Task $task): array
     {
-        $task->loadMissing(['project', 'status', 'priority', 'assignees', 'labels', 'parent']);
+        $task->loadMissing(['project', 'status', 'priority', 'assignees', 'labels', 'parent', 'recurrence']);
+        $recurrence = $task->recurrence;
 
         return [
             'uuid' => $task->uuid,
@@ -262,6 +289,12 @@ abstract class WorkbenchTool extends Tool
             'starts_on' => $task->starts_on?->toDateString(),
             'ends_on' => $task->ends_on?->toDateString(),
             'completed_at' => $task->completed_at?->toIso8601String(),
+            'recurrence' => $recurrence === null ? null : [
+                'schedule' => $recurrence->schedule()->describe($recurrence->max_occurrences),
+                'paused' => $recurrence->isPaused(),
+                'finished' => $recurrence->isFinished(),
+                'next_occurrence_on' => $recurrence->next_occurrence_on?->toDateString(),
+            ],
             'url' => route('tasks.show', $task),
         ];
     }

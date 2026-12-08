@@ -10,7 +10,7 @@
         $client !== null => [
             'Wiki de '.$client->name,
             route('clients.wiki', $client),
-            '🏢',
+            $client->icon ?? '🏢',
             'Documentación de la organización. Solo la ve y edita el Super admin; las páginas visibles para el cliente aparecen en el portal de sus usuarios.',
             [['label' => 'Organizaciones', 'link' => route('clients.index')], ['label' => $client->name, 'link' => route('clients.show', $client)], ['label' => 'Wiki']],
         ],

@@ -95,7 +95,10 @@
 
     <x-slide wire="showForm" :title="$form->client ? 'Editar organización' : 'Nueva organización'" size="lg">
         <form id="client-form" wire:submit="save" class="space-y-5">
-            <x-input label="Nombre *" wire:model="form.name" />
+            <div class="grid grid-cols-[auto_minmax(0,1fr)] gap-4">
+                <x-ui.icon-picker wire:model="form.icon" placeholder="🏢" />
+                <x-input label="Nombre *" wire:model="form.name" />
+            </div>
             <x-textarea label="Descripción" wire:model="form.description" rows="3" />
             <x-color label="Color" wire:model="form.color" picker clearable hint="Identifica a la organización en listados y proyectos." />
 
@@ -107,7 +110,8 @@
                     </div>
                 @endif
 
-                <x-upload label="Logo" wire:model="form.logo" accept="image/*" tip="PNG, JPG o WEBP de hasta 2 MB" delete />
+                <x-upload label="Logo" wire:model="form.logo" accept="image/*" tip="PNG, JPG o WEBP de hasta 2 MB" delete
+                          hint="Si tiene logo se muestra en lugar del icono." />
             </div>
         </form>
 

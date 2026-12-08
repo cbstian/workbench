@@ -5,15 +5,17 @@ namespace App\Livewire\Forms;
 use App\Models\Client;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Rules\ItemIconValue;
 use Closure;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\Form;
 
 /**
- * Name, description, logo and color of a client (F-03, RN-12).
+ * Name, description, logo, icon and color of a client (F-03, RN-12).
  *
- * The logo is stored on the public disk under the workspace's folder.
+ * The logo is stored on the public disk under the workspace's folder. The
+ * icon (emoji or `set:name` from the icon library) shows when there is no logo.
  */
 class ClientForm extends Form
 {
@@ -28,6 +30,8 @@ class ClientForm extends Form
     public ?string $description = null;
 
     public ?string $color = null;
+
+    public ?string $icon = null;
 
     /**
      * New logo picked in the upload field.
@@ -48,6 +52,7 @@ class ClientForm extends Form
         $this->name = $client->name;
         $this->description = $client->description;
         $this->color = $client->color;
+        $this->icon = $client->icon;
         $this->logo = null;
         $this->removeLogo = false;
     }
@@ -76,6 +81,7 @@ class ClientForm extends Form
             ],
             'description' => ['nullable', 'string', 'max:2000'],
             'color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'icon' => ['nullable', 'string', new ItemIconValue],
             'logo' => ['nullable', 'image', 'mimes:png,jpg,jpeg,webp', 'max:2048'],
         ];
     }
@@ -89,6 +95,7 @@ class ClientForm extends Form
             'name' => 'nombre',
             'description' => 'descripción',
             'color' => 'color',
+            'icon' => 'icono',
             'logo' => 'logo',
         ];
     }
@@ -111,11 +118,12 @@ class ClientForm extends Form
             'name' => $validated['name'],
             'description' => $validated['description'],
             'color' => $validated['color'] !== null ? strtolower($validated['color']) : null,
+            'icon' => $validated['icon'] ?: null,
             'created_by_id' => $creator->id,
         ]);
 
         $this->storeLogo($client);
-        $this->reset('client', 'name', 'description', 'color', 'logo', 'removeLogo');
+        $this->reset('client', 'name', 'description', 'color', 'icon', 'logo', 'removeLogo');
 
         return $client;
     }
@@ -128,6 +136,7 @@ class ClientForm extends Form
             'name' => $validated['name'],
             'description' => $validated['description'],
             'color' => $validated['color'] !== null ? strtolower($validated['color']) : null,
+            'icon' => $validated['icon'] ?: null,
         ]);
 
         if ($this->removeLogo && $this->logo === null && $this->client->logo_path !== null) {
@@ -136,7 +145,7 @@ class ClientForm extends Form
         }
 
         $this->storeLogo($this->client);
-        $this->reset('client', 'name', 'description', 'color', 'logo', 'removeLogo');
+        $this->reset('client', 'name', 'description', 'color', 'icon', 'logo', 'removeLogo');
     }
 
     private function storeLogo(Client $client): void

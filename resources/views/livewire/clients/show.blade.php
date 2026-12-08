@@ -8,13 +8,16 @@
 
 <x-ui.page>
     <x-ui.page-header :title="$client->name"
+                      :icon="$client->logoUrl() ? null : $client->icon"
                       :description="$client->description"
                       :breadcrumbs="[
                           ['label' => 'Organizaciones', 'link' => route('clients.index')],
                           ['label' => $client->name],
                       ]">
         <x-slot:actions>
-            <x-app.client-logo :client="$client" size="sm" />
+            @if ($client->logoUrl())
+                <x-app.client-logo :client="$client" size="sm" />
+            @endif
             <x-button icon="folder" text="Proyectos" sm outline :href="route('projects.index', ['organizacion' => $client->uuid])" wire:navigate />
             <x-button icon="book-open" text="Wiki" sm outline :href="route('clients.wiki', $client)" wire:navigate />
             <x-button icon="plus" text="Nueva página" sm wire:click="create" />

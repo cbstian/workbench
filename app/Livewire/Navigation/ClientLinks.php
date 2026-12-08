@@ -54,7 +54,7 @@ class ClientLinks extends Component
         return $workspace->clients()
             ->orderBy('name')
             ->limit(self::LIMIT + 1)
-            ->get(['id', 'uuid', 'name']);
+            ->get(['id', 'uuid', 'name', 'icon']);
     }
 
     #[On('clients-changed')]

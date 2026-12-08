@@ -130,6 +130,10 @@ class RestoreTrashItem
             $containers['parent_id'] = $model::class;
         }
 
+        if ($model instanceof Page) {
+            $containers['client_id'] = Client::class;
+        }
+
         foreach ($containers as $attribute => $containerClass) {
             $containerId = $model->getAttribute($attribute);
 

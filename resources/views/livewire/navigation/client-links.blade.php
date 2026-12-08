@@ -1,7 +1,7 @@
 <div class="space-y-0.5">
     @forelse ($this->clients->take(\App\Livewire\Navigation\ClientLinks::LIMIT) as $client)
         <x-app.nav-item :href="route('clients.show', $client)"
-                        emoji="🏢"
+                        :emoji="$client->icon ?? '🏢'"
                         :active="$activeClientId === $client->id"
                         wire:key="nav-client-{{ $client->id }}">
             {{ $client->name }}

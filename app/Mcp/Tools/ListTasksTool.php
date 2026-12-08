@@ -60,7 +60,7 @@ class ListTasksTool extends WorkbenchTool
         $total = (clone $query)->count();
 
         $tasks = $query
-            ->with(['project', 'status', 'priority', 'assignees', 'labels', 'parent'])
+            ->with(['project', 'status', 'priority', 'assignees', 'labels', 'parent', 'recurrence'])
             ->orderBy('project_id')->orderBy('position')->orderBy('id')
             ->forPage($page, $limit)
             ->get();

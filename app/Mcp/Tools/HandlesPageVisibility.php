@@ -17,6 +17,8 @@ use Laravel\Mcp\Request;
  * - Project pages: `is_visible_to_client`. The project's client sees the page
  *   only if every parent page is visible too and the project is visible to
  *   its client.
+ * - Organization pages: `is_visible_to_client`. The organization's client
+ *   users see the page only if every parent page is visible too.
  * - Workspace-wiki pages: shared with specific clients («Compartida con»); the
  *   flag follows the sharing. A client sees it only if every parent page is
  *   shared with that client too.
@@ -58,7 +60,7 @@ trait HandlesPageVisibility
     protected function visibilitySchema(JsonSchema $schema): array
     {
         return [
-            'is_visible_to_client' => $schema->boolean()->description('Solo páginas de proyecto: si el cliente del proyecto la ve en su portal (por defecto false). Solo se ve si sus páginas padre también son visibles y el proyecto es visible para el cliente. En la wiki del espacio, false deja de compartirla con todos.'),
+            'is_visible_to_client' => $schema->boolean()->description('Páginas de proyecto u organización: si el cliente del proyecto, o los usuarios de la organización, la ven en su portal (por defecto false). Solo se ve si sus páginas padre también son visibles y, en un proyecto, si el proyecto es visible para el cliente. En la wiki del espacio, false deja de compartirla con todos.'),
             'shared_with_clients' => $schema->array()->items($schema->string())->description('Solo páginas de la wiki del espacio: clientes (nombre o UUID) con los que se comparte; reemplaza la lista. [] deja de compartirla. Cada cliente la ve solo si sus páginas padre también están compartidas con él.'),
         ];
     }
@@ -78,7 +80,9 @@ trait HandlesPageVisibility
 
         if ($project !== null || $organization !== null) {
             if ($sentClients) {
-                throw new ToolError('shared_with_clients solo aplica a la wiki del espacio. En una página de proyecto usa is_visible_to_client: la ve el cliente del proyecto.');
+                throw new ToolError($project !== null
+                    ? 'shared_with_clients solo aplica a la wiki del espacio. En una página de proyecto usa is_visible_to_client: la ve el cliente del proyecto.'
+                    : 'shared_with_clients solo aplica a la wiki del espacio. En una página de organización usa is_visible_to_client: la ven los usuarios de la organización.');
             }
 
             return [$sentFlag ? (bool) $validated['is_visible_to_client'] : $current, null];

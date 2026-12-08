@@ -26,12 +26,13 @@ use Illuminate\Support\Facades\Storage;
  * @property string $name
  * @property string|null $description
  * @property string|null $logo_path
+ * @property string|null $icon
  * @property string|null $color
  * @property int $created_by_id
  * @property Carbon|null $deleted_at
  * @property int|null $deleted_by_id
  */
-#[Fillable(['workspace_id', 'name', 'description', 'logo_path', 'color', 'created_by_id'])]
+#[Fillable(['workspace_id', 'name', 'description', 'logo_path', 'icon', 'color', 'created_by_id'])]
 class Client extends Model
 {
     /** @use HasFactory<ClientFactory> */
