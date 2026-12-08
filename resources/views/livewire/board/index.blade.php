@@ -34,15 +34,6 @@
         </ul>
     @endif
 
-    <ul class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted">
-        <li class="flex items-center gap-1.5"><span class="h-3 w-1 rounded-sm bg-ink-subtle"></span> Color del estado</li>
-        <li class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-ink-subtle"></span> Color de la prioridad</li>
-        <li class="flex items-center gap-1.5"><span class="text-ink-subtle">‹ ›</span> Sigue otro día</li>
-        <li class="flex items-center gap-1.5"><x-icon icon="check" class="size-3 text-ink-subtle" /> Cerrada</li>
-        <li class="flex items-center gap-1.5"><span class="size-2 rounded-sm border border-overdue bg-surface"></span> Vencida</li>
-        <li class="flex items-center gap-1.5"><x-icon icon="pause" class="size-3 text-ink-subtle" /> En pausa (fila atenuada)</li>
-        <li class="flex items-center gap-1.5"><span class="size-1 rounded-full bg-ink-subtle"></span> Sin tareas abiertas</li>
-    </ul>
     @endunless
 
     <div @if ($focus)
@@ -207,6 +198,23 @@
                         </tr>
                     </tbody>
                 @endforeach
+                @unless ($focus)
+                    <tfoot>
+                        <tr>
+                            <td colspan="{{ $this->days->count() + 1 }}" class="px-2 py-1.5">
+                                <ul class="sticky left-2 flex w-max max-w-full flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-ink-muted" aria-label="Simbología">
+                                    <li class="flex items-center gap-1.5"><span class="h-3 w-1 rounded-sm bg-ink-subtle"></span> Color del estado</li>
+                                    <li class="flex items-center gap-1.5"><span class="size-1.5 rounded-full bg-ink-subtle"></span> Color de la prioridad</li>
+                                    <li class="flex items-center gap-1.5"><span class="text-ink-subtle">‹ ›</span> Sigue otro día</li>
+                                    <li class="flex items-center gap-1.5"><x-icon icon="check" class="size-3 text-ink-subtle" /> Cerrada</li>
+                                    <li class="flex items-center gap-1.5"><span class="size-2 rounded-sm border border-overdue bg-surface"></span> Vencida</li>
+                                    <li class="flex items-center gap-1.5"><x-icon icon="pause" class="size-3 text-ink-subtle" /> En pausa (fila atenuada)</li>
+                                    <li class="flex items-center gap-1.5"><span class="size-1 rounded-full bg-ink-subtle"></span> Sin tareas abiertas</li>
+                                </ul>
+                            </td>
+                        </tr>
+                    </tfoot>
+                @endunless
             </table>
         </div>
     @endif
