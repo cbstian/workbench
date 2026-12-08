@@ -19,3 +19,8 @@ Schedule::command('backup:monitor')->dailyAt('03:30')->onOneServer();
  * OAuth de los clientes MCP (Passport): limpia tokens y códigos vencidos o revocados.
  */
 Schedule::command('passport:purge')->dailyAt('04:00')->onOneServer();
+
+/*
+ * Tareas recurrentes: crea las ocurrencias del día. Fuera de las 02:00–03:00 por el cambio de horario.
+ */
+Schedule::command('tasks:generate-recurring')->dailyAt('00:15')->withoutOverlapping()->onOneServer();

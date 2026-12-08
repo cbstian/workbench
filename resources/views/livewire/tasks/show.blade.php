@@ -37,6 +37,12 @@
 
                 @include('livewire.tasks.partials.fields', ['readonly' => ! $this->canEdit])
 
+                @include('livewire.tasks.partials.recurrence-notice', ['taskSeries' => $this->taskRecurrence])
+
+                @if ($this->canRepeat)
+                    @include('livewire.tasks.partials.recurrence-fields')
+                @endif
+
                 @if ($this->canEdit)
                     <x-ui.form-actions>
                         <x-button type="submit" text="Guardar cambios" sm loading="save" />
@@ -103,4 +109,6 @@
             </x-ui.section>
         </aside>
     </div>
+
+    <livewire:tasks.recurrence-panel wire:key="task-recurrence-panel" />
 </x-ui.page>

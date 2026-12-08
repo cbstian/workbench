@@ -34,6 +34,8 @@ use Illuminate\Support\Str;
  * @property int $workspace_id
  * @property int $project_id
  * @property int|null $parent_id
+ * @property int|null $recurrence_id
+ * @property Carbon|null $occurrence_on
  * @property int $status_id
  * @property int $priority_id
  * @property string $name
@@ -49,6 +51,8 @@ use Illuminate\Support\Str;
 #[Fillable([
     'project_id',
     'parent_id',
+    'recurrence_id',
+    'occurrence_on',
     'status_id',
     'priority_id',
     'name',
@@ -74,6 +78,7 @@ class Task extends Model implements Commentable
         return [
             'starts_on' => 'date',
             'ends_on' => 'date',
+            'occurrence_on' => 'date',
             'position' => 'integer',
             'completed_at' => 'datetime',
         ];
@@ -106,6 +111,16 @@ class Task extends Model implements Commentable
     public function subtasks(): HasMany
     {
         return $this->hasMany(Task::class, 'parent_id')->orderBy('position');
+    }
+
+    /**
+     * Recurring series that generated this task, if any.
+     *
+     * @return BelongsTo<TaskRecurrence, $this>
+     */
+    public function recurrence(): BelongsTo
+    {
+        return $this->belongsTo(TaskRecurrence::class, 'recurrence_id');
     }
 
     /**

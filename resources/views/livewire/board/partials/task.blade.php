@@ -33,6 +33,7 @@
             <span class="text-ink-subtle">↳</span>
         @endif
         {{ $task->name }}
+        <x-app.recurring-mark :task="$task" />
     </span>
     @if ($to > $date)
         <span class="shrink-0 text-ink-subtle" aria-hidden="true">›</span>

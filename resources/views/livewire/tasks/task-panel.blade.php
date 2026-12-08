@@ -37,6 +37,12 @@
                     'editorKey' => 'panel-'.$formVersion,
                 ])
 
+                @include('livewire.tasks.partials.recurrence-notice', ['taskSeries' => $this->taskRecurrence])
+
+                @if ($this->canRepeat)
+                    @include('livewire.tasks.partials.recurrence-fields', ['readonly' => $readonly])
+                @endif
+
                 @unless ($task)
                     <x-upload label="Adjuntos" wire:model="pendingUploads" multiple delete
                               placeholder="Adjuntar archivos…" tip="Hasta 10 archivos de 10 MB cada uno" />

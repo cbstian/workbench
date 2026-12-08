@@ -24,4 +24,6 @@ enum TaskActivityEvent: string
     case AttachmentDeleted = 'attachment_deleted';
     case Deleted = 'deleted';
     case Restored = 'restored';
+    case RecurrenceGenerated = 'recurrence_generated';
+    case RecurrenceChanged = 'recurrence_changed';
 }

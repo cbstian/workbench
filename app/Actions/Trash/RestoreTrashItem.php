@@ -2,6 +2,7 @@
 
 namespace App\Actions\Trash;
 
+use App\Actions\Tasks\SaveTaskRecurrence;
 use App\Enums\PageActivityEvent;
 use App\Enums\TaskActivityEvent;
 use App\Models\Client;
@@ -17,6 +18,7 @@ use App\Models\TaskActivity;
 use App\Models\TaskAttachment;
 use App\Models\TaskComment;
 use App\Models\TaskLabel;
+use App\Models\TaskRecurrence;
 use App\Models\TrashItem;
 use App\Models\WikiLabel;
 use App\Models\Workspace;
@@ -51,6 +53,7 @@ class RestoreTrashItem
         'task' => Task::class,
         'task_comment' => TaskComment::class,
         'task_attachment' => TaskAttachment::class,
+        'task_recurrence' => TaskRecurrence::class,
         'page' => Page::class,
         'page_file' => PageFile::class,
         'page_comment' => PageComment::class,
@@ -99,6 +102,10 @@ class RestoreTrashItem
 
         if ($model instanceof Task) {
             TaskActivity::record($model, Auth::user(), TaskActivityEvent::Restored);
+        }
+
+        if ($model instanceof TaskRecurrence) {
+            $model->forceFill(['next_occurrence_on' => app(SaveTaskRecurrence::class)->nextOccurrence($model)])->save();
         }
 
         if ($model instanceof Page) {

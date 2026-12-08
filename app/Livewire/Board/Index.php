@@ -344,7 +344,7 @@ class Index extends Component
         $tasks = $projects->isEmpty() ? collect() : Task::query()
             ->whereIn('project_id', $projects->modelKeys())
             ->coveringDays($days[0], $days[count($days) - 1])
-            ->select(['id', 'uuid', 'project_id', 'parent_id', 'status_id', 'priority_id', 'name', 'starts_on', 'ends_on', 'completed_at', 'position'])
+            ->select(['id', 'uuid', 'project_id', 'parent_id', 'recurrence_id', 'status_id', 'priority_id', 'name', 'starts_on', 'ends_on', 'completed_at', 'position'])
             ->with([
                 'status:id,name,color,category',
                 'priority:id,name,color,position',

@@ -221,4 +221,5 @@
     </div>
 
     <livewire:tasks.task-panel wire:key="board-task-panel" />
+    <livewire:tasks.recurrence-panel wire:key="board-recurrence-panel" />
 </x-ui.page>

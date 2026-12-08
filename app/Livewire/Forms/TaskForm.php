@@ -6,6 +6,7 @@ use App\Actions\Tasks\CreateTask;
 use App\Actions\Tasks\UpdateTask;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskRecurrence;
 use App\Models\User;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Validation\Rule;
@@ -166,6 +167,41 @@ class TaskForm extends Form
         );
 
         $this->setTask($this->task->fresh());
+    }
+
+    /**
+     * Fill the form with the template of a recurring series (no dates).
+     */
+    public function setTemplate(TaskRecurrence $recurrence): void
+    {
+        $this->reset();
+        $this->project = $recurrence->project;
+        $this->name = $recurrence->name;
+        $this->description = $recurrence->description;
+        $this->status_id = $recurrence->status?->id ?? $this->project->initialStatus()->value('id');
+        $this->priority_id = $recurrence->priority?->id ?? $this->project->initialPriority()->value('id');
+        $this->assignee_ids = $this->project->members()->whereIn('users.id', $recurrence->assignee_ids ?? [])->pluck('users.id')->map(fn ($id): int => (int) $id)->all();
+        $this->label_ids = $this->project->taskLabels()->whereIn('id', $recurrence->label_ids ?? [])->pluck('id')->map(fn ($id): int => (int) $id)->all();
+    }
+
+    /**
+     * Validated data as the template of a recurring series.
+     *
+     * @return array{name: string, description: string|null, status_id: int, priority_id: int, assignee_ids: list<int>, label_ids: list<int>}
+     */
+    public function validatedTemplate(): array
+    {
+        $validated = $this->validate();
+        $attributes = $this->taskAttributes($validated);
+
+        return [
+            'name' => $attributes['name'],
+            'description' => $attributes['description'],
+            'status_id' => $attributes['status_id'],
+            'priority_id' => $attributes['priority_id'],
+            'assignee_ids' => $this->ids($validated['assignee_ids']),
+            'label_ids' => $this->ids($validated['label_ids']),
+        ];
     }
 
     /**

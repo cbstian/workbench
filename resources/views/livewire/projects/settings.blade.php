@@ -75,6 +75,7 @@
         <livewire:projects.workflow-values :project="$project" type="statuses" wire:key="workflow-statuses" />
         <livewire:projects.workflow-values :project="$project" type="priorities" wire:key="workflow-priorities" />
         <livewire:projects.task-labels :project="$project" wire:key="task-labels" />
+        <livewire:projects.task-recurrences :project="$project" wire:key="task-recurrences" />
 
         @can('delete', $project)
             <x-ui.form-section title="Zona de peligro" description="El proyecto va a la papelera con sus tareas y su wiki; puedes restaurarlo desde ahí.">

@@ -41,6 +41,7 @@ class Index extends Component
         'task' => 'Tarea',
         'task_comment' => 'Comentario de tarea',
         'task_attachment' => 'Adjunto',
+        'task_recurrence' => 'Tarea recurrente',
         'page' => 'Página',
         'page_file' => 'Archivo',
         'page_comment' => 'Comentario de página',

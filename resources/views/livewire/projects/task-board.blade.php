@@ -79,6 +79,7 @@
                                 <x-app.task-link :task="$task"
                                                  @class(['block w-full text-left text-sm', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                     {{ $task->name }}
+                                    <x-app.recurring-mark :task="$task" />
                                 </x-app.task-link>
 
                                 @if ($task->labels->isNotEmpty())
@@ -131,6 +132,7 @@
                                     <x-app.task-link :task="$task"
                                                      @class(['block max-w-full truncate text-left hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         {{ $task->name }}
+                                        <x-app.recurring-mark :task="$task" />
                                     </x-app.task-link>
                                     @if ($task->subtasks_count > 0)
                                         <span class="text-xs text-ink-subtle">{{ $task->closed_subtasks_count }}/{{ $task->subtasks_count }} subtareas</span>
@@ -205,6 +207,7 @@
                                             @class(['flex w-full items-center gap-1 truncate rounded border border-line bg-surface px-1.5 py-0.5 text-left text-xs hover:bg-hover', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         <span class="size-1.5 shrink-0 rounded-full bg-ink-subtle" @if ($task->status->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
                                         <span class="truncate">{{ $task->name }}</span>
+                                        <x-app.recurring-mark :task="$task" />
                                     </x-app.task-link>
                                 @endforeach
 
@@ -221,4 +224,5 @@
 
     {{-- Create a task, or open one from any view --}}
     <livewire:tasks.task-panel wire:key="project-task-panel" />
+    <livewire:tasks.recurrence-panel wire:key="project-recurrence-panel" />
 </div>

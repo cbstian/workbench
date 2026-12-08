@@ -101,6 +101,14 @@ class TaskActivity extends Model
             TaskActivityEvent::AttachmentDeleted => 'eliminó el adjunto «'.($metadata['file_name'] ?? '—').'»',
             TaskActivityEvent::Deleted => 'envió la tarea a la papelera',
             TaskActivityEvent::Restored => 'restauró la tarea',
+            TaskActivityEvent::RecurrenceGenerated => 'generó la tarea desde la repetición «'.($metadata['rule'] ?? '—').'»',
+            TaskActivityEvent::RecurrenceChanged => match ($metadata['action'] ?? 'updated') {
+                'created' => 'programó la repetición: '.($metadata['rule'] ?? '—'),
+                'paused' => 'pausó la repetición',
+                'resumed' => 'reanudó la repetición',
+                'deleted' => 'envió la serie recurrente a la papelera',
+                default => 'cambió la repetición: '.($metadata['rule'] ?? '—'),
+            },
         };
     }
 

@@ -7,9 +7,12 @@ use App\Actions\Tasks\MoveTaskToCategory;
 use App\Actions\Tasks\StoreTaskAttachment;
 use App\Enums\StatusCategory;
 use App\Livewire\Concerns\WithTaskOptions;
+use App\Livewire\Concerns\WithTaskRecurrence;
 use App\Livewire\Forms\TaskForm;
+use App\Livewire\Forms\TaskRecurrenceForm;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskRecurrence;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Carbon;
@@ -35,9 +38,14 @@ use TallStackUi\Traits\Interactions;
  */
 class TaskPanel extends Component
 {
-    use Interactions, WithFileUploads, WithTaskOptions;
+    use Interactions, WithFileUploads, WithTaskOptions, WithTaskRecurrence;
 
     public TaskForm $form;
+
+    /**
+     * Repetition of a new task, or of an open task outside any series.
+     */
+    public TaskRecurrenceForm $recurrence;
 
     public bool $show = false;
 
@@ -87,6 +95,7 @@ class TaskPanel extends Component
             $this->form->ends_on = $day;
         }
 
+        $this->recurrence->startOn($this->form->starts_on);
         $this->load($project, null);
     }
 
@@ -101,7 +110,17 @@ class TaskPanel extends Component
         $this->authorize('view', $task);
 
         $this->form->setTask($task);
+        $this->recurrence->startOn($this->form->starts_on ?? $this->form->ends_on);
         $this->load($task->project, $task);
+    }
+
+    /**
+     * The series panel takes over: both are slides from the right.
+     */
+    #[On('recurrence-panel-open')]
+    public function yieldToRecurrencePanel(): void
+    {
+        $this->show = false;
     }
 
     #[Computed]
@@ -116,6 +135,32 @@ class TaskPanel extends Component
         return $this->taskId === null ? null : Task::query()->with(['status:id,name,color,category', 'parent:id,uuid,name'])->find($this->taskId);
     }
 
+    /**
+     * Series the open task belongs to, with its trashed state ignored.
+     */
+    #[Computed]
+    public function taskRecurrence(): ?TaskRecurrence
+    {
+        return $this->task?->recurrence;
+    }
+
+    /**
+     * Whether the form offers to repeat the task: a new task, or a root task
+     * outside any series.
+     */
+    #[Computed]
+    public function canRepeat(): bool
+    {
+        $task = $this->task;
+
+        if ($task === null) {
+            return $this->project !== null && auth()->user()->can('create', [TaskRecurrence::class, $this->project]);
+        }
+
+        return $task->parent_id === null && $task->recurrence_id === null && $this->canEdit
+            && auth()->user()->can('create', [TaskRecurrence::class, $task->project]);
+    }
+
     #[Computed]
     public function canEdit(): bool
     {
@@ -127,7 +172,25 @@ class TaskPanel extends Component
         if ($this->task !== null) {
             $this->authorize('update', $this->task);
 
+            $repeat = $this->recurrence->repeats && $this->canRepeat;
+
+            if ($repeat) {
+                $this->form->validate();
+
+                if (! $this->validateTaskRecurrence()) {
+                    return;
+                }
+            }
+
             $this->form->update(auth()->user());
+
+            if ($repeat) {
+                $this->startRecurrenceFrom($this->task->fresh());
+                $this->finish('Tarea guardada', 'Se repetirá: '.e($this->recurrencePreview['summary'] ?? '').'.');
+
+                return;
+            }
+
             $this->finish('Tarea guardada');
 
             return;
@@ -142,14 +205,25 @@ class TaskPanel extends Component
             ['pendingUploads' => 'adjuntos', 'pendingUploads.*' => 'adjunto'],
         );
 
+        $repeat = $this->recurrence->repeats && $this->canRepeat;
+
+        if ($repeat && ! $this->validateTaskRecurrence()) {
+            return;
+        }
+
+        $summary = $repeat ? $this->recurrencePreview['summary'] : null;
         $task = $this->form->store(auth()->user());
         $attached = $this->storePendingUploads($task);
+
+        if ($repeat) {
+            $this->startRecurrenceFrom($task);
+        }
 
         $this->finish('Tarea creada', '«'.e($task->name).'» quedó en '.e($task->status->name).match ($attached) {
             0 => '.',
             1 => ', con 1 adjunto.',
             default => ", con {$attached} adjuntos.",
-        });
+        }.($summary !== null ? ' Se repetirá: '.e($summary).'.' : ''));
     }
 
     /**
@@ -242,12 +316,13 @@ class TaskPanel extends Component
     private function load(Project $project, ?Task $task): void
     {
         $this->form->resetValidation();
-        $this->resetValidation('pendingUploads');
+        $this->recurrence->resetValidation();
+        $this->resetValidation(['pendingUploads', 'recurrence.repeats']);
         $this->projectId = $project->id;
         $this->taskId = $task?->id;
         $this->pendingUploads = [];
         $this->formVersion++;
-        unset($this->project, $this->task, $this->canEdit);
+        unset($this->project, $this->task, $this->canEdit, $this->canRepeat, $this->taskRecurrence, $this->recurrencePreview);
         unset($this->statusOptions, $this->priorityOptions, $this->assigneeOptions, $this->labelOptions);
 
         $this->show = true;

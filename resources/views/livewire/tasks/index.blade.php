@@ -75,6 +75,7 @@
                                     <x-app.task-link :task="$task"
                                                      @class(['block text-sm hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                         {{ $task->name }}
+                                        <x-app.recurring-mark :task="$task" />
                                     </x-app.task-link>
 
                                     @if ($task->labels->isNotEmpty())
@@ -130,6 +131,7 @@
                                         <x-app.task-link :task="$task"
                                                          @class(['block truncate hover:underline', 'text-ink-muted line-through' => $task->completed_at, 'text-ink' => ! $task->completed_at])>
                                             {{ $task->name }}
+                                            <x-app.recurring-mark :task="$task" />
                                         </x-app.task-link>
                                         @if ($task->subtasks_count > 0)
                                             <span class="text-xs text-ink-subtle">{{ $task->closed_subtasks_count }}/{{ $task->subtasks_count }} subtareas</span>
@@ -225,6 +227,7 @@
                                                 <x-ui.item-icon :value="$task->project->icon" />
                                             @endif
                                             <span class="truncate">{{ $task->name }}</span>
+                                            <x-app.recurring-mark :task="$task" />
                                         </x-app.task-link>
                                     @endforeach
 
@@ -241,4 +244,5 @@
     </div>
 
     <livewire:tasks.task-panel wire:key="tasks-task-panel" />
+    <livewire:tasks.recurrence-panel wire:key="tasks-recurrence-panel" />
 </x-ui.page>

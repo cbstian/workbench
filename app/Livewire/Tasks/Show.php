@@ -5,10 +5,13 @@ namespace App\Livewire\Tasks;
 use App\Actions\Tasks\CreateTask;
 use App\Actions\Tasks\DeleteTask;
 use App\Livewire\Concerns\WithTaskOptions;
+use App\Livewire\Concerns\WithTaskRecurrence;
 use App\Livewire\Forms\TaskForm;
+use App\Livewire\Forms\TaskRecurrenceForm;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\TaskActivity;
+use App\Models\TaskRecurrence;
 use App\Support\CurrentWorkspace;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,11 +28,16 @@ use TallStackUi\Traits\Interactions;
  */
 class Show extends Component
 {
-    use Interactions, WithTaskOptions;
+    use Interactions, WithTaskOptions, WithTaskRecurrence;
 
     public Task $task;
 
     public TaskForm $form;
+
+    /**
+     * Repetition of a root task outside any series.
+     */
+    public TaskRecurrenceForm $recurrence;
 
     public string $newSubtaskName = '';
 
@@ -44,6 +52,7 @@ class Show extends Component
         }
 
         $this->form->setTask($this->task);
+        $this->recurrence->startOn($this->form->starts_on ?? $this->form->ends_on);
     }
 
     protected function taskOptionsProject(): Project
@@ -55,6 +64,35 @@ class Show extends Component
     public function canEdit(): bool
     {
         return auth()->user()->can('update', $this->task);
+    }
+
+    /**
+     * Series that created this task, if any.
+     */
+    #[Computed]
+    public function taskRecurrence(): ?TaskRecurrence
+    {
+        return $this->task->recurrence;
+    }
+
+    /**
+     * Whether the form offers to repeat the task: an editable root task outside any series.
+     */
+    #[Computed]
+    public function canRepeat(): bool
+    {
+        return $this->task->parent_id === null && $this->task->recurrence_id === null && $this->canEdit
+            && auth()->user()->can('create', [TaskRecurrence::class, $this->task->project]);
+    }
+
+    /**
+     * The series panel changed or removed this task's series.
+     */
+    #[On('recurrences-changed')]
+    public function refreshRecurrence(): void
+    {
+        $this->task->refresh();
+        unset($this->taskRecurrence, $this->canRepeat, $this->activities);
     }
 
     #[Computed]
@@ -96,11 +134,27 @@ class Show extends Component
     {
         $this->authorize('update', $this->task);
 
-        $this->form->update(auth()->user());
+        $repeat = $this->recurrence->repeats && $this->canRepeat;
 
+        if ($repeat) {
+            $this->form->validate();
+
+            if (! $this->validateTaskRecurrence()) {
+                return;
+            }
+        }
+
+        $this->form->update(auth()->user());
         $this->task->refresh();
-        unset($this->activities);
-        $this->toast()->success('Tarea guardada')->send();
+
+        if ($repeat) {
+            $this->startRecurrenceFrom($this->task);
+            $this->task->refresh();
+            $this->recurrence->reset();
+        }
+
+        unset($this->activities, $this->taskRecurrence, $this->canRepeat);
+        $this->toast()->success('Tarea guardada', $repeat ? 'Se repetirá: '.e($this->taskRecurrence?->schedule()->describe($this->taskRecurrence->max_occurrences) ?? '').'.' : null)->send();
     }
 
     /**

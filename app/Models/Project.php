@@ -182,6 +182,16 @@ class Project extends Model
     }
 
     /**
+     * Recurring task series of this project.
+     *
+     * @return HasMany<TaskRecurrence, $this>
+     */
+    public function taskRecurrences(): HasMany
+    {
+        return $this->hasMany(TaskRecurrence::class);
+    }
+
+    /**
      * Tasks and subtasks of this project.
      *
      * @return HasMany<Task, $this>

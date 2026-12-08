@@ -400,6 +400,8 @@ Tarea y subtarea comparten tabla y datos (RN-17).
 | `workspace_id` | `bigint` | no | FK `(project_id, workspace_id) → projects(id, workspace_id)` |
 | `project_id` | `bigint` | no | |
 | `parent_id` | `bigint` | sí | FK `(parent_id, project_id) → tasks(id, project_id)`: la subtarea es del mismo Proyecto |
+| `recurrence_id` | `bigint` | sí | FK `(recurrence_id, project_id) → task_recurrences(id, project_id)`: serie recurrente que creó la Tarea (5.12.1) |
+| `occurrence_on` | `date` | sí | fecha de la ocurrencia; `unique (recurrence_id, occurrence_on)` impide crearla dos veces; `CHECK` exige que vaya junto a `recurrence_id` |
 | `status_id` | `bigint` | **no** | FK `(status_id, project_id) → project_statuses(id, project_id)` (RN-07, A-22) |
 | `priority_id` | `bigint` | no | FK `(priority_id, project_id) → project_priorities(id, project_id)` |
 | `name` | `varchar(255)` | no | |
@@ -412,6 +414,30 @@ Tarea y subtarea comparten tabla y datos (RN-17).
 | Estándar | ✓ timestamps, borrado lógico | | |
 
 `unique (id, project_id)` para las FK compuestas de subtareas, asignados y etiquetas; `unique (id, workspace_id)` para las de comentarios, adjuntos e historial.
+
+### 5.12.1 `task_recurrences` (Tareas recurrentes)
+Serie que repite una Tarea: guarda la **plantilla** de cada Tarea y la **regla** de repetición. El comando `tasks:generate-recurring` (diario, 00:15) crea una Tarea por fecha con `CreateTask`, así que hereda posición, historial y valores iniciales. Cambiar la serie solo afecta las ocurrencias que faltan; las Tareas ya creadas no se tocan.
+
+| Columna | Tipo | Null | Nota |
+|---|---|---|---|
+| `id`, `uuid` | | no | |
+| `workspace_id`, `project_id` | `bigint` | no | FK `(project_id, workspace_id) → projects` |
+| `status_id`, `priority_id` | `bigint` | no | FK compuestas al Proyecto; si se borran, la Tarea toma los valores iniciales |
+| `name`, `description` | | | plantilla |
+| `assignee_ids`, `label_ids` | `jsonb` | no | al crear se omiten quienes dejaron el equipo y las etiquetas borradas |
+| `subtask_names` | `jsonb` | no | subtareas que se crean dentro de cada Tarea |
+| `duration_days` | `smallint` | no | `ends_on = starts_on + duration_days` |
+| `frequency`, `interval` | | no | `daily`/`weekly`/`monthly`/`yearly`, cada 1–365 |
+| `weekdays` | `jsonb` | no | días ISO (1 = lunes) de la serie semanal |
+| `monthly_mode`, `month_day`, `week_of_month`, `weekday` | | sí | mensual: día del mes (31 → último día), n-ésimo día de la semana (−1 = último) o último día |
+| `starts_on` | `date` | no | ancla: desde cuándo se cuentan las repeticiones |
+| `until_on`, `max_occurrences` | | sí | término por fecha o por cantidad |
+| `occurrences_count`, `last_occurrence_on`, `next_occurrence_on` | | | avance; `next_occurrence_on` null = terminó |
+| `lead_days` | `smallint` | no | crea la Tarea N días antes de su inicio |
+| `paused_at` | `timestamptz` | sí | pausada: no crea; al reanudar se saltan las fechas pasadas |
+| Estándar | ✓ timestamps, borrado lógico | | |
+
+El cálculo de fechas vive en `App\Support\RecurrenceSchedule`. Un Proyecto pausado no recibe Tareas, pero la serie avanza para no acumularlas.
 
 ### 5.13 `task_user` (Asignados)
 | Columna | Tipo | Null | Nota |
@@ -621,7 +647,7 @@ Todos los triggers lanzan `check_violation` (SQLSTATE `23514`) para que Laravel 
 
 ## 7. Papelera (RN-19)
 
-**Qué es borrable** (todas con `deleted_at` + `deleted_by_id`): `workspaces`, `clients`, `projects`, `project_statuses`, `project_priorities`, `task_labels`, `tasks`, `task_comments`, `task_attachments`, `pages`, `page_files`, `wiki_labels`. Los usuarios tienen su propio borrado lógico, gestionado desde la administración de usuarios (D-06).
+**Qué es borrable** (todas con `deleted_at` + `deleted_by_id`): `workspaces`, `clients`, `projects`, `project_statuses`, `project_priorities`, `task_labels`, `tasks`, `task_recurrences`, `task_comments`, `task_attachments`, `pages`, `page_files`, `wiki_labels`. Los usuarios tienen su propio borrado lógico, gestionado desde la administración de usuarios (D-06).
 
 **Regla de raíz**: solo se marca el elemento que el usuario borró. Si se borra un Proyecto, sus Tareas **no** se marcan: quedan ocultas porque toda lectura pasa por un Proyecto activo. Al restaurar el Proyecto reaparecen intactas, y una Tarea que se había borrado antes sigue en la papelera por su cuenta. Así restaurar nunca «revive» de más.
 
@@ -659,7 +685,7 @@ Se lee con un modelo Eloquent de solo lectura (`TrashItem`), paginado por `delet
 
 | Agregado | Eventos |
 |---|---|
-| Tarea | `created`, `updated` (nombre, descripción, fechas), `status_changed`, `priority_changed`, `assignee_added`, `assignee_removed`, `label_added`, `label_removed`, `subtask_added`, `subtask_removed`, `moved` (cambio de padre), `comment_added`, `comment_deleted`, `attachment_added`, `attachment_deleted`, `deleted`, `restored` |
+| Tarea | `created`, `updated` (nombre, descripción, fechas), `status_changed`, `priority_changed`, `assignee_added`, `assignee_removed`, `label_added`, `label_removed`, `subtask_added`, `subtask_removed`, `moved` (cambio de padre), `comment_added`, `comment_deleted`, `attachment_added`, `attachment_deleted`, `deleted`, `restored`, `recurrence_generated` (sin autor: la creó la serie), `recurrence_changed` (programar, cambiar, pausar, reanudar o eliminar la repetición) |
 | Página | `created`, `updated` (título, ícono, visibilidad), `body_updated`, `moved`, `label_added`, `label_removed`, `file_added`, `file_deleted`, `comment_added`, `comment_deleted`, `deleted`, `restored` |
 
 Se mantiene como `varchar` + enum PHP (`TaskActivityEvent`, `PageActivityEvent`), sin `CHECK`, para poder agregar eventos sin migración.
@@ -681,6 +707,7 @@ Todos los índices de lectura sobre tablas borrables son **parciales** `where de
 | Historial de una Tarea / Página | `task_activities (task_id, created_at desc)`; idem páginas |
 | Árbol de la wiki | `pages (workspace_id, project_id, parent_id, position) where deleted_at is null` |
 | Papelera | `(workspace_id, deleted_at) where deleted_at is not null` en cada tabla borrable |
+| Series recurrentes por crear (comando diario) | `task_recurrences (next_occurrence_on) where deleted_at is null and paused_at is null and next_occurrence_on is not null` |
 | Proyectos visibles para un usuario | `project_user (user_id, project_id)` |
 | Workspaces visibles para un usuario | `workspace_user (user_id)`, `workspaces (account_id) where deleted_at is null` |
 | Login | `unique users (lower(email))` |
@@ -736,6 +763,7 @@ Las migraciones de dominio se reescribieron (no hay datos de producción); `migr
 | `2026_11_10_000442_create_project_task_views_table` | `project_task_views` con `CHECK` en `view` |
 | `2026_11_10_000443_create_trash_items_view` | vista `trash_items` (incluye Workspaces y comentarios de Páginas; oculta las menciones en los títulos) |
 | `2026_11_26_155049_create_notifications_table` | `notifications` de Laravel (bandeja de avisos) |
+| `2026_12_08_102552_create_task_recurrences_table` | `task_recurrences`; en `tasks`: `recurrence_id` y `occurrence_on`; `trash_items` incluye las series |
 
 Se eliminaron `add_access_columns_to_users_table`, `add_workspace_and_client_to_projects_table`, `create_board_tables`, `sync_board_permissions`, `add_palette_to_users_table`, `add_comment_threads_mentions_and_followers`, `add_thread_to_comments`, `sync_client_portal_permissions` y `create_client_page_table` (absorbidas). Las notas de la Pizarra (`board_entries`) se quitaron: la Pizarra muestra Tareas.
 
