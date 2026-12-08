@@ -31,7 +31,7 @@ enum Permission: string
      */
     public const array SUPER_ADMIN_ONLY = [
         'Crear, renombrar y eliminar espacios de trabajo',
-        'Crear, editar y eliminar clientes',
+        'Crear, editar y eliminar organizaciones',
         'Crear y eliminar proyectos',
         'Crear admins, miembros y usuarios cliente',
         'Agregar usuarios existentes a un espacio o proyecto',
@@ -55,7 +55,7 @@ enum Permission: string
             self::TasksUpdateAssigned => 'Editar las tareas que tiene asignadas',
             self::ProjectWiki => 'Ver y editar la wiki de sus proyectos',
             self::ProjectTrash => 'Ver y restaurar la papelera de sus proyectos',
-            self::PortalView => 'Ver en su portal los proyectos y la documentación visibles para su cliente',
+            self::PortalView => 'Ver en su portal los proyectos y la documentación visibles para su organización',
             self::PortalComment => 'Comentar en la conversación con el cliente de tareas y páginas',
         };
     }

@@ -60,7 +60,7 @@ class Index extends Component
     /**
      * @var list<int>
      */
-    #[Url(as: 'clientes', except: [])]
+    #[Url(as: 'organizaciones', except: [])]
     public array $clientIds = [];
 
     /**

@@ -117,7 +117,7 @@ class Workspace extends Model
      */
     public function workspacePages(): HasMany
     {
-        return $this->hasMany(Page::class)->whereNull('project_id');
+        return $this->hasMany(Page::class)->whereNull('project_id')->whereNull('client_id');
     }
 
     /**

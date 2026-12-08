@@ -49,7 +49,7 @@ class Index extends Component
     /**
      * UUID of the client to filter by; null when the select is cleared.
      */
-    #[Url(except: '')]
+    #[Url(as: 'organizacion', except: '')]
     public ?string $client = '';
 
     /**
@@ -124,7 +124,7 @@ class Index extends Component
     {
         return [
             ['index' => 'name', 'label' => 'Nombre'],
-            ['index' => 'client', 'label' => 'Cliente', 'sortable' => false],
+            ['index' => 'client', 'label' => 'Organización', 'sortable' => false],
             ['index' => 'state', 'label' => 'Estado', 'sortable' => false],
             ['index' => 'priority', 'label' => 'Prioridad', 'sortable' => false],
             ['index' => 'tasks', 'label' => 'Tareas', 'sortable' => false],

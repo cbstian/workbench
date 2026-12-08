@@ -263,3 +263,39 @@ it('shows the wiki links to whoever may open them', function () {
     $this->actingAs($member)->get(route('dashboard'))->assertDontSee(route('wiki.index'), escape: false);
     $this->actingAs($member)->get(route('projects.show', $project))->assertSee(route('projects.wiki', $project), escape: false);
 });
+
+it('lets only the super admin into an organization wiki', function () {
+    ['owner' => $owner, 'workspace' => $workspace, 'admin' => $admin, 'member' => $member] = wikiSetup();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Sistema Ventas']);
+    $page = Page::factory()->forClient($client)->create(['title' => 'Mapa de servicios']);
+
+    $this->actingAs($owner)->get(route('clients.wiki', $client))->assertOk()->assertSeeText('Wiki de Sistema Ventas');
+    $this->actingAs($owner)->get(route('pages.show', $page))->assertOk()->assertSeeText('Mapa de servicios');
+
+    foreach ([$admin, $member] as $user) {
+        $this->actingAs($user)->get(route('clients.wiki', $client))->assertForbidden();
+        $this->actingAs($user)->get(route('pages.show', $page))->assertForbidden();
+    }
+});
+
+it('keeps organization pages out of the workspace wiki', function () {
+    ['owner' => $owner, 'workspace' => $workspace] = wikiSetup();
+    $client = Client::factory()->for($workspace)->create();
+    Page::factory()->forClient($client)->create(['title' => 'Mapa de servicios']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertDontSeeText('Mapa de servicios');
+});
+
+it('shows a visible organization page in the portal of that organization only', function () {
+    ['client' => $client, 'clientUser' => $clientUser, 'otherClient' => $otherClient, 'workspace' => $workspace] = clientPortalSetup();
+    $visible = Page::factory()->forClient($client)->create(['title' => 'Guía de uso', 'is_visible_to_client' => true]);
+    $hidden = Page::factory()->forClient($client)->create(['title' => 'Notas internas']);
+    $foreign = Page::factory()->forClient($otherClient)->create(['title' => 'Guía ajena', 'is_visible_to_client' => true]);
+
+    $this->actingAs($clientUser)->get(route('portal.pages.show', $visible))->assertOk()->assertSeeText('Guía de uso');
+    $this->actingAs($clientUser)->get(route('portal.pages.show', $hidden))->assertForbidden();
+    $this->actingAs($clientUser)->get(route('portal.pages.show', $foreign))->assertForbidden();
+    $this->actingAs($clientUser)->get(route('portal.index'))->assertSeeText('Guía de uso')->assertDontSeeText('Guía ajena');
+});

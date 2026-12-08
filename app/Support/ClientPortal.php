@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\Permission;
 use App\Enums\WorkspaceRole;
+use App\Models\Client;
 use App\Models\Concerns\Commentable;
 use App\Models\Page;
 use App\Models\Project;
@@ -70,6 +71,10 @@ final class ClientPortal
             return $this->canSeeProject($user, $page->project);
         }
 
+        if ($page->client_id !== null) {
+            return in_array($page->client_id, $this->clientIdsIn($user, $page->workspace_id), true);
+        }
+
         if (! $this->isClientIn($user, $page->workspace_id)) {
             return false;
         }
@@ -115,21 +120,22 @@ final class ClientPortal
     }
 
     /**
-     * Pages of a wiki (a project's, or the workspace's when null) that client
-     * users see, in tree order: parents first, siblings by position. In the
-     * workspace wiki only the pages shared with the user's clients count.
+     * Pages of a wiki (a project's, an organization's, or the workspace's
+     * when both are null) that client users see, in tree order: parents
+     * first, siblings by position. In the workspace wiki only the pages
+     * shared with the user's clients count.
      *
      * @return Collection<int, Page>
      */
-    public function visiblePages(Workspace $workspace, ?Project $project, User $user): Collection
+    public function visiblePages(Workspace $workspace, ?Project $project, User $user, ?Client $client = null): Collection
     {
         $pages = Page::query()
-            ->inWiki($workspace, $project)
-            ->when($project === null, fn ($query) => $query->whereHas(
+            ->inWiki($workspace, $project, $client)
+            ->when($project === null && $client === null, fn ($query) => $query->whereHas(
                 'clients',
                 fn ($query) => $query->whereKey($this->clientIdsIn($user, $workspace->id)),
             ))
-            ->select(['id', 'uuid', 'workspace_id', 'project_id', 'parent_id', 'title', 'icon', 'position', 'is_visible_to_client', 'updated_at'])
+            ->select(['id', 'uuid', 'workspace_id', 'project_id', 'client_id', 'parent_id', 'title', 'icon', 'position', 'is_visible_to_client', 'updated_at'])
             ->orderBy('position')
             ->orderBy('title')
             ->get();

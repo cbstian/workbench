@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Workspace;
@@ -11,7 +12,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 
 /**
- * Page tree of one wiki (workspace or project) for the wiki sidebar and the
+ * Page tree of one wiki (workspace, project or organization) for the wiki sidebar and the
  * parent pickers. Pages under a trashed page are left out with it.
  */
 trait WithWikiTree
@@ -19,6 +20,14 @@ trait WithWikiTree
     abstract protected function wikiWorkspace(): Workspace;
 
     abstract protected function wikiProject(): ?Project;
+
+    /**
+     * Organization whose wiki the tree shows; null outside organization wikis.
+     */
+    protected function wikiClient(): ?Client
+    {
+        return null;
+    }
 
     /**
      * Nested nodes: each one has the page and its children.
@@ -29,7 +38,7 @@ trait WithWikiTree
     public function tree(): array
     {
         $byParent = Page::query()
-            ->inWiki($this->wikiWorkspace(), $this->wikiProject())
+            ->inWiki($this->wikiWorkspace(), $this->wikiProject(), $this->wikiClient())
             ->orderBy('position')
             ->orderBy('id')
             ->get(['id', 'uuid', 'parent_id', 'title', 'icon', 'position'])

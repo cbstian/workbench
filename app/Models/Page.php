@@ -24,12 +24,14 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
 /**
- * A wiki page. Without a project it belongs to the workspace wiki (RN-09).
+ * A wiki page. It belongs to a project wiki, an organization (client) wiki
+ * or, with neither, the workspace wiki (RN-09).
  *
  * @property int $id
  * @property string $uuid
  * @property int $workspace_id
  * @property int|null $project_id
+ * @property int|null $client_id
  * @property int|null $parent_id
  * @property string $title
  * @property string|null $icon
@@ -44,6 +46,7 @@ use Illuminate\Support\Str;
 #[Fillable([
     'workspace_id',
     'project_id',
+    'client_id',
     'parent_id',
     'title',
     'icon',
@@ -73,11 +76,41 @@ class Page extends Model implements Commentable
     }
 
     /**
-     * A project page takes the workspace of its project.
+     * A project or organization page takes the workspace of its owner.
      */
     protected function inheritedWorkspaceId(): ?int
     {
-        return Project::withTrashed()->whereKey($this->project_id)->value('workspace_id');
+        return $this->client_id !== null
+            ? Client::withTrashed()->whereKey($this->client_id)->value('workspace_id')
+            : Project::withTrashed()->whereKey($this->project_id)->value('workspace_id');
+    }
+
+    /**
+     * Whether the page belongs to the workspace wiki (no project, no organization).
+     */
+    public function isWorkspacePage(): bool
+    {
+        return $this->project_id === null && $this->client_id === null;
+    }
+
+    /**
+     * Whether the page belongs to the wiki of an organization (client).
+     */
+    public function isClientPage(): bool
+    {
+        return $this->client_id !== null;
+    }
+
+    /**
+     * Name of the wiki the page lives in, for breadcrumbs and context lines.
+     */
+    public function wikiName(): string
+    {
+        return match (true) {
+            $this->project_id !== null => $this->project?->name ?? 'Proyecto',
+            $this->client_id !== null => $this->client?->name ?? 'Organización',
+            default => 'Wiki del espacio',
+        };
     }
 
     /**
@@ -87,7 +120,10 @@ class Page extends Model implements Commentable
      */
     public function isInActiveTree(): bool
     {
-        if ($this->trashed() || ($this->project_id !== null && $this->project === null) || $this->workspace === null) {
+        if ($this->trashed()
+            || ($this->project_id !== null && $this->project === null)
+            || ($this->client_id !== null && $this->client === null)
+            || $this->workspace === null) {
             return false;
         }
 
@@ -107,14 +143,16 @@ class Page extends Model implements Commentable
     }
 
     /**
-     * Pages of one wiki: the workspace wiki when the project is null.
+     * Pages of one wiki: a project's, an organization's or, with neither,
+     * the workspace wiki.
      *
      * @param  Builder<Page>  $query
      */
-    public function scopeInWiki(Builder $query, Workspace $workspace, ?Project $project): void
+    public function scopeInWiki(Builder $query, Workspace $workspace, ?Project $project, ?Client $client = null): void
     {
         $query->where('workspace_id', $workspace->id)
-            ->when($project, fn (Builder $query) => $query->where('project_id', $project->id), fn (Builder $query) => $query->whereNull('project_id'));
+            ->when($project, fn (Builder $query) => $query->where('project_id', $project->id), fn (Builder $query) => $query->whereNull('project_id'))
+            ->when($client, fn (Builder $query) => $query->where('client_id', $client->id), fn (Builder $query) => $query->whereNull('client_id'));
     }
 
     /**
@@ -145,6 +183,16 @@ class Page extends Model implements Commentable
     }
 
     /**
+     * The organization whose wiki holds the page.
+     *
+     * @return BelongsTo<Client, $this>
+     */
+    public function client(): BelongsTo
+    {
+        return $this->belongsTo(Client::class);
+    }
+
+    /**
      * @return BelongsTo<Page, $this>
      */
     public function parent(): BelongsTo
@@ -169,8 +217,8 @@ class Page extends Model implements Commentable
     }
 
     /**
-     * Clients a workspace-wiki page is shared with. Project pages follow the
-     * project's client instead and never use it.
+     * Clients a workspace-wiki page is shared with. Project and organization
+     * pages follow their owner's client instead and never use it.
      *
      * @return BelongsToMany<Client, $this, ClientPageAssignment>
      */
@@ -237,6 +285,7 @@ class Page extends Model implements Commentable
         $clientUsers = match (true) {
             $thread !== CommentThread::Client => [],
             $this->project_id !== null => $this->project->client?->users()->get() ?? [],
+            $this->client_id !== null => $this->client?->users()->get() ?? [],
             default => User::query()->whereHas('clients', fn (Builder $query) => $query->whereIn('clients.id', $this->clients()->select('clients.id')))->get(),
         };
 
@@ -269,7 +318,7 @@ class Page extends Model implements Commentable
 
     public function commentableContext(): string
     {
-        return $this->project?->name ?? 'Wiki del espacio';
+        return $this->wikiName();
     }
 
     public function commentableUrl(): string

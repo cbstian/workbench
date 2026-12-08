@@ -41,7 +41,7 @@
         <div x-show="showFilters" x-collapse x-cloak>
             <div class="grid gap-3 rounded-lg border border-line bg-surface p-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
                 <x-select.styled label="Proyecto" wire:model.live="projectIds" :options="$this->projectOptions" multiple searchable placeholder="Todos" />
-                <x-select.styled label="Cliente" wire:model.live="clientIds" :options="$this->clientOptions" multiple searchable placeholder="Todos" />
+                <x-select.styled label="Organización" wire:model.live="clientIds" :options="$this->clientOptions" multiple searchable placeholder="Todos" />
                 <x-select.styled label="Asignado" wire:model.live="assigneeIds" :options="$this->assigneeOptions" multiple searchable placeholder="Todos" />
                 <x-select.styled label="Estado" wire:model.live="categories" :options="$this->categoryOptions" multiple placeholder="Abiertos" />
                 <x-input label="Desde" type="date" wire:model.live="dateFrom" />

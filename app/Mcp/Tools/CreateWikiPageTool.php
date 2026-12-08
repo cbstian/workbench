@@ -39,12 +39,12 @@ class CreateWikiPageTool extends WorkbenchTool
         if ($parent !== null) {
             $this->wikiProject($parent->project?->uuid);
 
-            if (! $this->activeTree($project)->has($parent->id)) {
+            if (! $this->activeTree($project, $parent->client)->has($parent->id)) {
                 throw new ToolError('La página padre está en la papelera o bajo una página eliminada.');
             }
         }
 
-        [$isVisible, $clientIds] = $this->requestedVisibility($request, $validated, $project, false);
+        [$isVisible, $clientIds] = $this->requestedVisibility($request, $validated, $project, false, $parent?->client);
 
         $page = $createPage->handle(
             $this->workspace(),
@@ -58,6 +58,7 @@ class CreateWikiPageTool extends WorkbenchTool
             ],
             $parent,
             $clientIds ?? [],
+            $parent?->client,
         );
 
         return Response::json([

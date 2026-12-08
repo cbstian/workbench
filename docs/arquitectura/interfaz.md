@@ -38,7 +38,7 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 ```php
 'groups' => [
     ['label' => 'Espacio de trabajo', 'items' => [
-        ['label' => 'Clientes', 'route' => 'clients.index', 'icon' => 'building-office', 'active' => 'clients.*', 'can' => 'viewAny-client'],
+        ['label' => 'Organizaciones', 'route' => 'clients.index', 'icon' => 'building-office', 'active' => 'clients.*', 'can' => 'viewAny-client'],
     ]],
 ],
 'footer' => [ /* ítems fijos abajo (Ajustes) */ ],
@@ -92,7 +92,7 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 - `App\Livewire\Board\Index` (`/pizarra`, junto a Inicio, habilidad `view-projects`) es la pizarra del Workspace: filas de Proyectos y columnas de la semana (lunes a viernes; «Fin de semana» suma sábado y domingo). Pensada para un monitor vertical: columna de Proyecto fija, días en un contenedor con scroll, columna de hoy con `bg-today` y bordes `border-today-line`.
 - Columna de Proyecto (`w-56`): punto de prioridad y nombre (hasta dos líneas) arriba; término y avisos debajo; al pie, Tareas vencidas y Pausar/Ocultar. El asa para reordenar vive en el margen izquierdo y solo aparece al pasar el mouse, sin quitar ancho al nombre.
 - «Sin distracciones» (`enfoque` en la URL) cubre toda la ventana con la tabla: oculta barra lateral, encabezado, filtros y leyenda, deja la navegación de semanas y ofrece «Pantalla completa» del navegador. Esc o «Salir» vuelven a la vista normal; los filtros activos se mantienen.
-- La semana (`semana`) y los filtros (`fin_de_semana`, `sin_pausados`, `vencidos`, `sin_tareas`, `q`) van en la URL. La página se refresca con `wire:poll.visible` cada 60 segundos.
+- La semana (`semana`) y los filtros (`fin_de_semana`, `sin_pausados`, `vencidos`, `sin_tareas`, `organizaciones`, `q`) van en la URL. La página se refresca con `wire:poll.visible` cada 60 segundos.
 - Cada celda lista las Tareas y subtareas (abiertas y cerradas) cuyas fechas cubren ese día: una Tarea de lunes a miércoles aparece en los tres días; con una sola fecha, solo ese día; sin fechas no aparece. Borde izquierdo con el color del estado, punto con el color de la prioridad, «‹ ›» si sigue otro día, cerrada atenuada y vencida marcada. Se traen con una consulta acotada a la semana (`Task::coveringDays`, índice `tasks_calendar_index`).
 - Prioridad, pausa y orden de filas son compartidos (ver `docs/permisos.md`). Ocultar un Proyecto es personal. El punto en una celda pasada o de hoy indica que no hay Tareas abiertas ese día; «Sin tareas hoy» filtra esos Proyectos.
 - Una celda vacía (o el «+») abre el panel de nueva Tarea (`TaskPanel`) con ese día como inicio y término; clic en una Tarea la abre en el mismo panel. En «Sin distracciones», Esc cierra primero el panel.
@@ -102,7 +102,7 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 
 - `App\Livewire\Tasks\Index` (`/tareas`, bajo la Pizarra, habilidad `view-projects`) junta las Tareas raíz de los Proyectos que el usuario puede abrir en las mismas tres vistas que un Proyecto. El calendario reutiliza `App\Support\TaskCalendar` y marca además el término de cada Proyecto.
 - El kanban agrupa por **categoría de estado** (`StatusCategory`), porque cada Proyecto nombra sus estados. Soltar una tarjeta en otra columna la lleva al primer estado de esa categoría en su Proyecto (`MoveTask`, al final de la columna); si el Proyecto no tiene uno, avisa y no la mueve.
-- Filtros en la URL: `vista`, `q`, `proyectos`, `clientes`, `asignados`, `estados`, `desde`/`hasta`, `vencidas`, `sin_pausados`, `cerradas` (por defecto se ocultan las completadas y canceladas) y `mes`.
+- Filtros en la URL: `vista`, `q`, `proyectos`, `organizaciones`, `asignados`, `estados`, `desde`/`hasta`, `vencidas`, `sin_pausados`, `cerradas` (por defecto se ocultan las completadas y canceladas) y `mes`.
 
 ### Wiki (E8)
 
@@ -115,10 +115,10 @@ Fuente única del menú. **Un módulo nuevo agrega su entrada aquí; no se edita
 
 ```blade
 <x-ui.page width="full">                       {{-- full | wide | narrow --}}
-    <x-ui.page-header title="Clientes" description="…" icon="🏢"
-                      :breadcrumbs="[['label' => 'Inicio', 'link' => route('dashboard')], ['label' => 'Clientes']]">
+    <x-ui.page-header title="Organizaciones" description="…" icon="🏢"
+                      :breadcrumbs="[['label' => 'Inicio', 'link' => route('dashboard')], ['label' => 'Organizaciones']]">
         <x-slot:actions>
-            <x-button icon="plus" text="Nuevo cliente" sm wire:click="create" />
+            <x-button icon="plus" text="Nueva organización" sm wire:click="create" />
         </x-slot:actions>
     </x-ui.page-header>
 
@@ -152,7 +152,7 @@ Página de referencia: **Ajustes** (`App\Livewire\Settings\Profile`, `/settings`
 - El componente de página solo orquesta: llama a `$this->form->store()` / `update()` y avisa con el trait `TallStackUi\Traits\Interactions`:
 
 ```php
-$this->toast()->success('Cliente creado', 'Ya puedes asignarle proyectos.')->send();
+$this->toast()->success('Organización creada', 'Ya puedes asignarle proyectos.')->send();
 ```
 
 - Confirmaciones destructivas con `$this->dialog()->question(...)->confirm(...)->cancel()->send()`.
@@ -161,7 +161,7 @@ $this->toast()->success('Cliente creado', 'Ya puedes asignarle proyectos.')->sen
 
 ```blade
 <form wire:submit="save">
-    <x-ui.form-section title="Datos del cliente" description="Se muestran en los proyectos asociados.">
+    <x-ui.form-section title="Datos de la organización" description="Se muestran en los proyectos asociados.">
         <x-ui.form-grid cols="2">
             <x-input label="Nombre *" wire:model="form.name" />
             <x-color label="Color" wire:model="form.color" />
@@ -200,7 +200,7 @@ $this->toast()->success('Cliente creado', 'Ya puedes asignarle proyectos.')->sen
 
 1. `php artisan make:livewire Clients/Index` (clase + vista + test).
 2. Ruta en `routes/web.php` dentro del grupo `auth`, con `Route::livewire()` y nombre en inglés (`clients.index`).
-3. `#[Title('Clientes')]` en la clase.
+3. `#[Title('Organizaciones')]` en la clase.
 4. Entrada en `config/navigation.php` (con `can` si aplica).
 5. Vista con `<x-ui.page>` → `<x-ui.page-header>` → `<x-ui.section>`.
 6. Formularios con Form object + `<x-ui.form-section>` / `<x-ui.form-grid>` / `<x-ui.form-actions>` y toast al guardar.

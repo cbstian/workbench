@@ -12,7 +12,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
-#[Description('Edita los datos de un proyecto. Solo cambian los campos que envíes. Para quitar la descripción, el icono, el cliente o la fecha de término, envía null. La prioridad del proyecto es la del tablero (none, low, medium, high, urgent), distinta de las prioridades de las tareas.')]
+#[Description('Edita los datos de un proyecto. Solo cambian los campos que envíes. Para quitar la descripción, el icono, la organización (client) o la fecha de término, envía null. La prioridad del proyecto es la del tablero (none, low, medium, high, urgent), distinta de las prioridades de las tareas.')]
 class UpdateProjectTool extends WorkbenchTool
 {
     public function handle(Request $request, SetProjectPause $setProjectPause): Response
@@ -34,7 +34,7 @@ class UpdateProjectTool extends WorkbenchTool
             'name' => 'nombre',
             'description' => 'descripción',
             'icon' => 'icono',
-            'client' => 'cliente',
+            'client' => 'organización',
             'is_visible_to_client' => 'visible para el cliente',
             'priority' => 'prioridad',
             'due_on' => 'fecha de término',
@@ -83,7 +83,7 @@ class UpdateProjectTool extends WorkbenchTool
             'name' => $schema->string()->description('Nuevo nombre.'),
             'description' => $schema->string()->description('Descripción en Markdown. null para vaciarla.'),
             'icon' => $schema->string()->description('Emoji del proyecto, o un icono SVG "si:<slug>" (logo, p. ej. si:docker) o "tabler:<nombre>" (p. ej. tabler:server). null para quitarlo.'),
-            'client' => $schema->string()->description('Nombre (o UUID) de un cliente de este espacio. null para desasociarlo.'),
+            'client' => $schema->string()->description('Nombre (o UUID) de una organización (client) de este espacio. null para desasociarla.'),
             'is_visible_to_client' => $schema->boolean()->description('Si el cliente puede ver el proyecto en su portal.'),
             'priority' => $schema->string()->description('Prioridad del proyecto en el tablero: none, low, medium, high, urgent, o su nombre en español.'),
             'due_on' => $schema->string()->description('Fecha de término, formato AAAA-MM-DD. null para quitarla.'),

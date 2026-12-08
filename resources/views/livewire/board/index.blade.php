@@ -14,6 +14,11 @@
         <div class="w-44">
             <x-input wire:model.live.debounce.300ms="search" placeholder="Buscar proyecto…" />
         </div>
+        @if ($this->clientOptions !== [])
+            <div class="w-64">
+                <x-select.styled wire:model.live="clientIds" :options="$this->clientOptions" multiple searchable placeholder="Todas las organizaciones" />
+            </div>
+        @endif
         <x-toggle wire:model.live="weekend" label="Fin de semana" />
         <x-button wire:click="$toggle('hidePaused')" text="Ocultar pausados" sm :color="$hidePaused ? 'primary' : 'secondary'" :flat="! $hidePaused" />
         <x-button wire:click="$toggle('onlyOverdue')" text="Solo vencidos" sm :color="$onlyOverdue ? 'primary' : 'secondary'" :flat="! $onlyOverdue" />

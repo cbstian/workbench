@@ -43,7 +43,7 @@ class PageShow extends Component
     #[Computed]
     public function tree(): Collection
     {
-        return app(ClientPortal::class)->visiblePages($this->page->workspace, $this->page->project, auth()->user());
+        return app(ClientPortal::class)->visiblePages($this->page->workspace, $this->page->project, auth()->user(), $this->page->client);
     }
 
     /**

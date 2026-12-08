@@ -8,6 +8,7 @@ use App\Enums\Permission;
 use App\Enums\ProjectPriorityLevel;
 use App\Livewire\Concerns\WithCurrentWorkspace;
 use App\Models\BoardProjectHide;
+use App\Models\Client;
 use App\Models\Project;
 use App\Models\Task;
 use Carbon\Exceptions\InvalidFormatException;
@@ -61,6 +62,15 @@ class Index extends Component
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
+
+    /**
+     * Organizations (clients) whose projects the board shows; empty shows all.
+     * Nullable items because a cleared x-select.styled may send null.
+     *
+     * @var list<int|string|null>
+     */
+    #[Url(as: 'organizaciones', except: [])]
+    public ?array $clientIds = [];
 
     /**
      * Distraction-free view: the board covers the whole window, without the
@@ -314,6 +324,7 @@ class Index extends Component
             ->visibleTo(auth()->user(), $this->workspace)
             ->whereDoesntHave('boardHides', fn (Builder $query) => $query->where('user_id', auth()->id()))
             ->when($this->hidePaused, fn (Builder $query) => $query->whereNull('paused_at'))
+            ->when($this->selectedClientIds() !== [], fn (Builder $query) => $query->whereIn('client_id', $this->selectedClientIds()))
             ->search($this->search)
             ->select(['id', 'uuid', 'workspace_id', 'name', 'icon', 'priority', 'due_on', 'paused_at', 'board_position'])
             ->withCount(['tasks as open_overdue_tasks_count' => fn (Builder $query) => $query->openPastDue()])
@@ -399,9 +410,42 @@ class Index extends Component
         return self::WEEKDAYS[$day->dayOfWeek];
     }
 
+    /**
+     * Organizations of the projects the user may see on the board.
+     *
+     * @return list<array{label: string, value: int}>
+     */
+    #[Computed]
+    public function clientOptions(): array
+    {
+        $clientIds = Project::query()
+            ->visibleTo(auth()->user(), $this->workspace)
+            ->whereNotNull('client_id')
+            ->distinct()
+            ->pluck('client_id')
+            ->all();
+
+        return Client::query()
+            ->whereKey($clientIds)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Client $client): array => ['label' => $client->name, 'value' => $client->id])
+            ->all();
+    }
+
     public function render(): View
     {
         return view('livewire.board.index');
+    }
+
+    /**
+     * Valid organization ids from the URL-bound filter.
+     *
+     * @return list<int>
+     */
+    private function selectedClientIds(): array
+    {
+        return array_values(array_unique(array_map('intval', array_filter($this->clientIds ?? [], 'is_numeric'))));
     }
 
     private function project(string $uuid): Project

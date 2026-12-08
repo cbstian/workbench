@@ -4,6 +4,7 @@ use App\Enums\ProjectPriorityLevel;
 use App\Enums\StatusCategory;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Board\Index;
+use App\Models\Client;
 use App\Models\Project;
 use App\Models\Task;
 use App\Models\User;
@@ -302,4 +303,21 @@ it('uses America/Santiago for today when UTC is already the next day', function 
     } finally {
         date_default_timezone_set($previous);
     }
+});
+
+it('filters the board by organization and tolerates a cleared filter', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Sistema Ventas']);
+    Project::factory()->for($workspace)->for($client)->create(['name' => 'Servicio API']);
+    Project::factory()->for($workspace)->create(['name' => 'Proyecto suelto']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSeeText('Proyecto suelto')
+        ->set('clientIds', [$client->id])
+        ->assertSeeText('Servicio API')
+        ->assertDontSeeText('Proyecto suelto')
+        ->set('clientIds', null)
+        ->assertHasNoErrors()
+        ->assertSeeText('Proyecto suelto');
 });

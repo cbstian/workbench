@@ -154,8 +154,8 @@ class WorkspaceUserForm extends Form
             'email' => 'correo',
             'password' => 'contraseña',
             'role' => 'rol',
-            'client_ids' => 'clientes',
-            'client_ids.*' => 'cliente',
+            'client_ids' => 'organizaciones',
+            'client_ids.*' => 'organización',
             'project_ids' => 'proyectos',
             'project_ids.*' => 'proyecto',
         ];
@@ -167,7 +167,7 @@ class WorkspaceUserForm extends Form
     protected function messages(): array
     {
         return [
-            'client_ids.required' => 'Un usuario cliente debe pertenecer al menos a un cliente.',
+            'client_ids.required' => 'Un usuario cliente debe pertenecer al menos a una organización.',
             'role.in' => 'Solo puedes crear miembros.',
             'project_ids.required' => 'Elige al menos uno de tus proyectos.',
             'project_ids.*.in' => 'Solo puedes dar acceso a tus proyectos.',

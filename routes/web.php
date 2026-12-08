@@ -65,7 +65,10 @@ Route::middleware(['auth', EnsureUserIsActive::class])->group(function (): void 
         Route::livewire('/projects/{project}/wiki', Wiki\Index::class)->name('projects.wiki');
         Route::livewire('/pages/{page}', Wiki\PageShow::class)->name('pages.show');
         Route::get('/page-files/{file}', [PageFileController::class, 'show'])->name('page-files.show');
-        Route::livewire('/clients', Clients\Index::class)->name('clients.index');
+        Route::livewire('/organizaciones', Clients\Index::class)->name('clients.index');
+        Route::livewire('/organizaciones/{client}', Clients\Show::class)->name('clients.show');
+        Route::livewire('/organizaciones/{client}/wiki', Wiki\Index::class)->name('clients.wiki');
+        Route::redirect('/clients', '/organizaciones');
         Route::livewire('/users', Users\Index::class)->name('users.index');
         Route::livewire('/trash', Trash\Index::class)->name('trash.index');
 

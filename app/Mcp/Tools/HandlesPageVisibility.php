@@ -66,16 +66,17 @@ trait HandlesPageVisibility
     /**
      * Visibility to save from the request: the flag and, for a workspace-wiki
      * page, its clients (null keeps them). Unsent fields keep $current.
+     * Project and organization pages only use the flag.
      *
      * @param  array<string, mixed>  $validated
      * @return array{0: bool, 1: list<int>|null}
      */
-    protected function requestedVisibility(Request $request, array $validated, ?Project $project, bool $current): array
+    protected function requestedVisibility(Request $request, array $validated, ?Project $project, bool $current, ?Client $organization = null): array
     {
         $sentFlag = array_key_exists('is_visible_to_client', $request->all());
         $sentClients = array_key_exists('shared_with_clients', $request->all());
 
-        if ($project !== null) {
+        if ($project !== null || $organization !== null) {
             if ($sentClients) {
                 throw new ToolError('shared_with_clients solo aplica a la wiki del espacio. En una página de proyecto usa is_visible_to_client: la ve el cliente del proyecto.');
             }
@@ -118,6 +119,22 @@ trait HandlesPageVisibility
     {
         $ancestors = $this->ancestorsOf($page);
         $warnings = [];
+
+        if ($page->client_id !== null) {
+            $hiddenParents = $ancestors->reject(fn (Page $ancestor): bool => $ancestor->is_visible_to_client);
+
+            if ($page->is_visible_to_client) {
+                foreach ($hiddenParents as $parent) {
+                    $warnings[] = "La página está marcada visible, pero su página padre «{$parent->title}» ({$parent->uuid}) no lo está: los usuarios de la organización no la verán hasta marcarla visible también.";
+                }
+            }
+
+            return [
+                'is_visible_to_client' => (bool) $page->is_visible_to_client,
+                'effectively_visible' => $page->is_visible_to_client && $hiddenParents->isEmpty(),
+                'visibility_warnings' => $warnings,
+            ];
+        }
 
         if ($page->project_id !== null) {
             $project = $page->project;

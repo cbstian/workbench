@@ -26,6 +26,7 @@ class GetWikiPageTool extends WorkbenchTool
             'title' => $page->title,
             'icon' => $page->icon,
             'project' => $page->project ? ['uuid' => $page->project->uuid, 'name' => $page->project->name] : null,
+            'organization' => $page->client ? ['uuid' => $page->client->uuid, 'name' => $page->client->name] : null,
             'parent_page' => $page->parent?->uuid,
             'body' => $page->body,
             ...$this->visibilitySummary($page),

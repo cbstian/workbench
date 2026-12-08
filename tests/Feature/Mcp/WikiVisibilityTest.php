@@ -178,7 +178,7 @@ it('validates the visibility inputs against the kind of wiki', function () {
         ->assertHasErrors(['indica shared_with_clients']);
 
     wikiMcpAs($owner, $workspace)->tool(UpdateWikiPageTool::class, ['page' => $workspacePage->uuid, 'shared_with_clients' => ['Cliente fantasma']])
-        ->assertHasErrors(['No encontré el cliente «Cliente fantasma»']);
+        ->assertHasErrors(['No encontré la organización (client) «Cliente fantasma»']);
 
     wikiMcpAs($owner, $workspace)->tool(UpdateWikiPageTool::class, ['page' => $projectPage->uuid, 'title' => ''])
         ->assertHasErrors();

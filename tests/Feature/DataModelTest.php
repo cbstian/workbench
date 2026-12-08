@@ -294,6 +294,27 @@ it('rejects a subpage from another wiki', function () {
     expectSqlState(fn () => Page::factory()->childOf($page)->create(['workspace_id' => $other->workspace_id]), '23514');
 });
 
+it('nests organization pages only under pages of the same organization wiki', function () {
+    $clientPage = Page::factory()->forClient(Client::factory()->create())->create();
+
+    expect(Page::factory()->childOf($clientPage)->create()->client_id)->toBe($clientPage->client_id);
+    expectSqlState(fn () => Page::factory()->childOf($clientPage)->create(['client_id' => null]), '23514');
+});
+
+it('rejects an organization page under a workspace page', function () {
+    $client = Client::factory()->create();
+    $workspacePage = Page::factory()->for($client->workspace)->create();
+
+    expectSqlState(fn () => Page::factory()->childOf($workspacePage)->create(['client_id' => $client->id]), '23514');
+});
+
+it('rejects a page owned by both a project and an organization', function () {
+    $client = Client::factory()->create();
+    $project = Project::factory()->for($client->workspace)->create();
+
+    expectSqlState(fn () => Page::factory()->forClient($client)->create(['project_id' => $project->id]), '23514');
+});
+
 it('rejects moving a page under one of its subpages', function () {
     $page = Page::factory()->create();
     $child = Page::factory()->childOf($page)->create();

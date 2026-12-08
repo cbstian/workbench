@@ -33,7 +33,7 @@ class Index extends Component
      * @var array<string, string>
      */
     public const array TYPE_LABELS = [
-        'client' => 'Cliente',
+        'client' => 'Organización',
         'project' => 'Proyecto',
         'project_status' => 'Estado',
         'project_priority' => 'Prioridad',

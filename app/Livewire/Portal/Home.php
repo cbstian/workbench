@@ -113,14 +113,28 @@ class Home extends Component
     }
 
     /**
-     * Workspace wiki pages shared with clients, in tree order.
+     * Wiki pages shown to the user, in tree order: the workspace pages shared
+     * with their organizations, then each organization's own visible pages.
      *
      * @return Collection<int, Page>
      */
     #[Computed]
     public function documentation(): Collection
     {
-        return app(ClientPortal::class)->visiblePages($this->workspace, null, auth()->user());
+        $portal = app(ClientPortal::class);
+        $user = auth()->user();
+        $pages = $portal->visiblePages($this->workspace, null, $user);
+
+        $clients = Client::query()
+            ->whereKey($portal->clientIdsIn($user, $this->workspace->id))
+            ->orderBy('name')
+            ->get();
+
+        foreach ($clients as $client) {
+            $pages = $pages->concat($portal->visiblePages($this->workspace, null, $user, $client));
+        }
+
+        return $pages;
     }
 
     protected function stillHasAccess(): bool

@@ -40,7 +40,7 @@ return [
         [
             'label' => 'Administración',
             'items' => [
-                ['label' => 'Clientes', 'route' => 'clients.index', 'icon' => 'building-office', 'can' => 'manage-workspace'],
+                ['label' => 'Organizaciones', 'route' => 'clients.index', 'icon' => 'building-office', 'active' => 'clients.index', 'can' => 'manage-workspace', 'children' => 'navigation.client-links'],
                 ['label' => 'Usuarios', 'route' => 'users.index', 'icon' => 'users', 'can' => 'view-members'],
                 ['label' => 'Papelera', 'route' => 'trash.index', 'icon' => 'trash', 'can' => 'view-trash'],
                 ['label' => 'Espacios de trabajo', 'route' => 'workspaces.index', 'icon' => 'squares-2x2', 'can' => 'manage-account'],

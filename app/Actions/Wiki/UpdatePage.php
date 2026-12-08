@@ -48,6 +48,7 @@ class UpdatePage
                 $page->position = (int) Page::withTrashed()
                     ->where('workspace_id', $page->workspace_id)
                     ->where('project_id', $page->project_id)
+                    ->where('client_id', $page->client_id)
                     ->where('parent_id', $page->parent_id)
                     ->whereKeyNot($page->id)
                     ->max('position') + 1024;
@@ -75,7 +76,7 @@ class UpdatePage
 
             $this->syncLabels($page, $actor, $labelIds);
 
-            if ($clientIds !== null && $page->project_id === null) {
+            if ($clientIds !== null && $page->isWorkspacePage()) {
                 $page->clients()->sync($clientIds);
             }
         });

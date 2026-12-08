@@ -337,7 +337,7 @@ it('does not create a project with a client or teammate from another workspace',
     $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create(['email' => 'cliente@example.com']);
 
     mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Con ajeno', 'client' => 'Ajeno'])
-        ->assertHasErrors(['No encontré el cliente «Ajeno»']);
+        ->assertHasErrors(['No encontré la organización (client) «Ajeno»']);
 
     mcpAs($owner, $workspace)->tool(CreateProjectTool::class, ['name' => 'Con ajeno', 'team' => [$outsider->email]])
         ->assertHasErrors(['no es admin ni miembro de este espacio']);

@@ -15,8 +15,9 @@ it('lists what was deleted in the current workspace (F-10)', function () {
     Client::factory()->for($workspace)->create(['name' => 'Cliente activo']);
     Client::factory()->create(['name' => 'Borrado ajeno'])->delete();
 
-    $this->get(route('trash.index'))
-        ->assertOk()
+    $this->get(route('trash.index'))->assertOk();
+
+    Livewire::test(Index::class)
         ->assertSeeText('Cliente borrado')
         ->assertSeeText($owner->name)
         ->assertDontSeeText('Cliente activo')

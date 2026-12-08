@@ -87,6 +87,11 @@ class PageShow extends Component
         return $this->page->project;
     }
 
+    protected function wikiClient(): ?Client
+    {
+        return $this->page->client;
+    }
+
     /**
      * @return Collection<int, Page>
      */
@@ -124,7 +129,7 @@ class PageShow extends Component
     #[Computed]
     public function clientOptions(): array
     {
-        if ($this->page->project_id !== null) {
+        if (! $this->page->isWorkspacePage()) {
             return [];
         }
 
@@ -201,10 +206,10 @@ class PageShow extends Component
         ], attributes: [
             'title' => 'título', 'icon' => 'icono', 'body' => 'contenido',
             'parentId' => 'página padre', 'labelIds' => 'etiquetas', 'labelIds.*' => 'etiqueta',
-            'clientIds' => 'clientes', 'clientIds.*' => 'cliente',
+            'clientIds' => 'organizaciones', 'clientIds.*' => 'organización',
         ]);
 
-        $isWorkspacePage = $this->page->project_id === null;
+        $isWorkspacePage = $this->page->isWorkspacePage();
         $clientIds = $isWorkspacePage ? array_values(array_unique(array_map('intval', $validated['clientIds']))) : null;
 
         app(UpdatePage::class)->handle($this->page, auth()->user(), [
@@ -264,7 +269,7 @@ class PageShow extends Component
 
         $validated = $this->validate(['newSubpageTitle' => ['required', 'string', 'max:255']], attributes: ['newSubpageTitle' => 'título de la subpágina']);
 
-        $subpage = app(CreatePage::class)->handle($this->page->workspace, $this->page->project, auth()->user(), ['title' => trim($validated['newSubpageTitle'])], $this->page);
+        $subpage = app(CreatePage::class)->handle($this->page->workspace, $this->page->project, auth()->user(), ['title' => trim($validated['newSubpageTitle'])], $this->page, client: $this->page->client);
 
         $this->dispatch('wiki-changed');
         $this->redirectRoute('pages.show', ['page' => $subpage, 'edit' => 1], navigate: true);
@@ -292,7 +297,11 @@ class PageShow extends Component
 
         $this->page->parent !== null
             ? $this->redirectRoute('pages.show', $this->page->parent, navigate: true)
-            : $this->redirectRoute($this->page->project_id ? 'projects.wiki' : 'wiki.index', $this->page->project_id ? $this->page->project : [], navigate: true);
+            : $this->redirectRoute(...match (true) {
+                $this->page->project_id !== null => ['projects.wiki', $this->page->project],
+                $this->page->client_id !== null => ['clients.wiki', $this->page->client],
+                default => ['wiki.index', []],
+            }, navigate: true);
     }
 
     #[On('page-activity-changed')]
@@ -307,7 +316,7 @@ class PageShow extends Component
         $this->icon = $this->page->icon;
         $this->body = $this->page->body;
         $this->isVisibleToClient = $this->page->is_visible_to_client;
-        $this->clientIds = $this->page->project_id === null
+        $this->clientIds = $this->page->isWorkspacePage()
             ? $this->page->clients()->pluck('clients.id')->map(fn ($id): int => (int) $id)->all()
             : [];
         $this->parentId = $this->page->parent_id;

@@ -4,6 +4,7 @@ namespace App\Livewire\Wiki;
 
 use App\Actions\Wiki\CreatePage;
 use App\Livewire\Concerns\WithWikiTree;
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\WikiLabel;
@@ -19,8 +20,9 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 
 /**
- * Home of a wiki (F-09): the workspace wiki (/wiki, super admin only, RN-24)
- * or a project wiki (/projects/{project}/wiki, admins and members). Shows the
+ * Home of a wiki (F-09): the workspace wiki (/wiki, super admin only, RN-24),
+ * a project wiki (/projects/{project}/wiki, admins and members) or an
+ * organization wiki (/organizaciones/{client}/wiki, super admin only). Shows the
  * page tree, finds pages by text or wiki label and creates pages.
  */
 class Index extends Component
@@ -29,6 +31,9 @@ class Index extends Component
 
     #[Locked]
     public ?Project $project = null;
+
+    #[Locked]
+    public ?Client $client = null;
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
@@ -44,13 +49,17 @@ class Index extends Component
 
     public ?int $parentId = null;
 
-    public function mount(?Project $project = null): void
+    public function mount(?Project $project = null, ?Client $client = null): void
     {
         $this->project = $project?->exists ? $project : null;
+        $this->client = $client?->exists ? $client : null;
 
         if ($this->project !== null) {
             $this->authorize('viewProjectWiki', [Page::class, $this->project]);
             app(CurrentWorkspace::class)->switchTo($this->project->workspace);
+        } elseif ($this->client !== null) {
+            $this->authorize('viewClientWiki', [Page::class, $this->client]);
+            app(CurrentWorkspace::class)->switchTo($this->client->workspace);
         } else {
             $this->authorize('viewWorkspaceWiki', [Page::class, $this->wikiWorkspace()]);
         }
@@ -58,7 +67,7 @@ class Index extends Component
 
     protected function wikiWorkspace(): Workspace
     {
-        $workspace = $this->project?->workspace ?? app(CurrentWorkspace::class)->get();
+        $workspace = $this->project?->workspace ?? $this->client?->workspace ?? app(CurrentWorkspace::class)->get();
         abort_if($workspace === null, 404);
 
         return $workspace;
@@ -67,6 +76,11 @@ class Index extends Component
     protected function wikiProject(): ?Project
     {
         return $this->project;
+    }
+
+    protected function wikiClient(): ?Client
+    {
+        return $this->client;
     }
 
     /**
@@ -126,9 +140,11 @@ class Index extends Component
 
     public function save(): void
     {
-        $this->project !== null
-            ? $this->authorize('viewProjectWiki', [Page::class, $this->project])
-            : $this->authorize('viewWorkspaceWiki', [Page::class, $this->wikiWorkspace()]);
+        match (true) {
+            $this->project !== null => $this->authorize('viewProjectWiki', [Page::class, $this->project]),
+            $this->client !== null => $this->authorize('viewClientWiki', [Page::class, $this->client]),
+            default => $this->authorize('viewWorkspaceWiki', [Page::class, $this->wikiWorkspace()]),
+        };
 
         $validated = $this->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -142,6 +158,7 @@ class Index extends Component
             auth()->user(),
             ['title' => trim($validated['title']), 'icon' => $validated['icon'] ?: null],
             $validated['parentId'] ? Page::query()->findOrFail($validated['parentId']) : null,
+            client: $this->client,
         );
 
         $this->redirectRoute('pages.show', ['page' => $page, 'edit' => 1], navigate: true);
@@ -149,6 +166,12 @@ class Index extends Component
 
     public function render(): View
     {
-        return view('livewire.wiki.index')->title($this->project ? 'Wiki · '.$this->project->name : 'Wiki del espacio');
+        $title = match (true) {
+            $this->project !== null => 'Wiki · '.$this->project->name,
+            $this->client !== null => 'Wiki · '.$this->client->name,
+            default => 'Wiki del espacio',
+        };
+
+        return view('livewire.wiki.index')->title($title);
     }
 }

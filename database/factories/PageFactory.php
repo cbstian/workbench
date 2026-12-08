@@ -49,6 +49,17 @@ class PageFactory extends Factory
     }
 
     /**
+     * Place the page in an organization's (client's) wiki, keeping its workspace.
+     */
+    public function forClient(Client $client): static
+    {
+        return $this->state(fn (): array => [
+            'workspace_id' => $client->workspace_id,
+            'client_id' => $client->id,
+        ]);
+    }
+
+    /**
      * Nest the page under another page of the same wiki.
      */
     public function childOf(Page $page): static
@@ -56,6 +67,7 @@ class PageFactory extends Factory
         return $this->state(fn (): array => [
             'workspace_id' => $page->workspace_id,
             'project_id' => $page->project_id,
+            'client_id' => $page->client_id,
             'parent_id' => $page->id,
         ]);
     }

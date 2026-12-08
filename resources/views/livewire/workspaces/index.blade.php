@@ -8,7 +8,7 @@
 
     <x-ui.section title="Activos">
         @if ($this->workspaces->isEmpty())
-            <x-ui.empty-state icon="squares-2x2" title="Aún no tienes espacios de trabajo" description="Crea el primero para agregar clientes, proyectos y usuarios.">
+            <x-ui.empty-state icon="squares-2x2" title="Aún no tienes espacios de trabajo" description="Crea el primero para agregar organizaciones, proyectos y usuarios.">
                 <x-button icon="plus" text="Nuevo espacio" sm wire:click="create" />
             </x-ui.empty-state>
         @else
@@ -27,7 +27,7 @@
                         </div>
 
                         <dl class="grid grid-cols-3 gap-2 text-center">
-                            @foreach (['projects_count' => 'Proyectos', 'clients_count' => 'Clientes', 'members_count' => 'Usuarios'] as $count => $label)
+                            @foreach (['projects_count' => 'Proyectos', 'clients_count' => 'Organizaciones', 'members_count' => 'Usuarios'] as $count => $label)
                                 <div class="rounded-md bg-hover px-2 py-2">
                                     <dt class="text-xs text-ink-muted">{{ $label }}</dt>
                                     <dd class="text-lg font-semibold text-ink tabular-nums">{{ $workspace->{$count} }}</dd>

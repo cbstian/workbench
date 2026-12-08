@@ -10,7 +10,7 @@
 
     @if ($this->clientFilterOptions !== [])
         <div class="max-w-xs">
-            <x-select.styled wire:model.live="client" :options="$this->clientFilterOptions" placeholder="Todos los clientes" searchable />
+            <x-select.styled wire:model.live="client" :options="$this->clientFilterOptions" placeholder="Todas las organizaciones" searchable />
         </div>
     @endif
 

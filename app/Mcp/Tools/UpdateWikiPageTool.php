@@ -37,7 +37,7 @@ class UpdateWikiPageTool extends WorkbenchTool
         $this->authorize('update', $page, 'No tienes permiso para editar esta página.');
 
         $sent = fn (string $key): bool => array_key_exists($key, $request->all());
-        [$isVisible, $clientIds] = $this->requestedVisibility($request, $validated, $page->project, (bool) $page->is_visible_to_client);
+        [$isVisible, $clientIds] = $this->requestedVisibility($request, $validated, $page->project, (bool) $page->is_visible_to_client, $page->client);
 
         $updatePage->handle(
             $page,
@@ -60,6 +60,7 @@ class UpdateWikiPageTool extends WorkbenchTool
             'title' => $page->title,
             'icon' => $page->icon,
             'project' => $page->project ? ['uuid' => $page->project->uuid, 'name' => $page->project->name] : null,
+            'organization' => $page->client ? ['uuid' => $page->client->uuid, 'name' => $page->client->name] : null,
             'parent_page' => $page->parent?->uuid,
             ...$this->visibilitySummary($page),
             'updated_at' => $page->updated_at?->toIso8601String(),

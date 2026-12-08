@@ -1,10 +1,23 @@
 @php
     $project = $page->project;
-    $wikiTitle = $project ? 'Wiki de '.$project->name : 'Wiki del espacio';
-    $wikiUrl = $project ? route('projects.wiki', $project) : route('wiki.index');
-    $breadcrumbs = $project
-        ? [['label' => 'Proyectos', 'link' => route('projects.index')], ['label' => $project->name, 'link' => route('projects.show', $project)], ['label' => 'Wiki', 'link' => $wikiUrl]]
-        : [['label' => 'Wiki del espacio', 'link' => $wikiUrl]];
+    $client = $page->client;
+    [$wikiTitle, $wikiUrl, $breadcrumbs] = match (true) {
+        $project !== null => [
+            'Wiki de '.$project->name,
+            $url = route('projects.wiki', $project),
+            [['label' => 'Proyectos', 'link' => route('projects.index')], ['label' => $project->name, 'link' => route('projects.show', $project)], ['label' => 'Wiki', 'link' => $url]],
+        ],
+        $client !== null => [
+            'Wiki de '.$client->name,
+            $url = route('clients.wiki', $client),
+            [['label' => 'Organizaciones', 'link' => route('clients.index')], ['label' => $client->name, 'link' => route('clients.show', $client)], ['label' => 'Wiki', 'link' => $url]],
+        ],
+        default => [
+            'Wiki del espacio',
+            $url = route('wiki.index'),
+            [['label' => 'Wiki del espacio', 'link' => $url]],
+        ],
+    };
 
     foreach ($this->ancestors as $ancestor) {
         $breadcrumbs[] = ['label' => $ancestor->title, 'link' => route('pages.show', $ancestor)];
@@ -18,7 +31,7 @@
                       :description="'Actualizada '.$page->updated_at->diffForHumans()">
         <x-slot:actions>
             @if ($page->is_visible_to_client)
-                <x-badge :text="$page->project_id === null ? 'Compartida con clientes' : 'Visible para el cliente'" color="primary" light round />
+                <x-badge :text="$page->isWorkspacePage() ? 'Compartida con organizaciones' : 'Visible para el cliente'" color="primary" light round />
             @endif
             @unless ($editing)
                 <x-button icon="trash" text="Papelera" sm flat color="secondary" wire:click="confirmDelete" />
@@ -46,14 +59,14 @@
                     <x-ui.form-grid cols="2">
                         <x-select.styled label="Dentro de" wire:model="parentId" :options="$this->parentOptions($page->id)" searchable placeholder="Raíz de la wiki" />
 
-                        @if ($page->project_id === null)
+                        @if ($page->isWorkspacePage())
                             <x-select.styled label="Compartida con" wire:model="clientIds" :options="$this->clientOptions" multiple searchable
-                                             placeholder="Ningún cliente"
-                                             hint="Solo esos clientes la ven en su portal, si también ven la página padre." />
+                                             placeholder="Ninguna organización"
+                                             hint="Solo los usuarios de esas organizaciones la ven en su portal, si también ven la página padre." />
                         @else
                             <div class="pt-6">
                                 <x-toggle label="Visible para el cliente" wire:model="isVisibleToClient" />
-                                <p class="mt-1 text-xs text-ink-subtle">El cliente del proyecto la ve en su portal si también ve la página padre.</p>
+                                <p class="mt-1 text-xs text-ink-subtle">{{ $page->isClientPage() ? 'Los usuarios de la organización la ven en su portal' : 'El cliente del proyecto la ve en su portal' }} si también ven la página padre.</p>
                             </div>
                         @endif
 

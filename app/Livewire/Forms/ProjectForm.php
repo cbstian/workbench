@@ -93,7 +93,7 @@ class ProjectForm extends Form
             'name' => 'nombre',
             'description' => 'descripción',
             'icon' => 'icono',
-            'client_id' => 'cliente',
+            'client_id' => 'organización',
             'is_visible_to_client' => 'visible para el cliente',
             'priority' => 'prioridad',
             'due_on' => 'fecha de término',

@@ -3,7 +3,7 @@
         <x-ui.page-header :title="$this->greeting" :description="str(now()->translatedFormat('l j \\d\\e F'))->ucfirst()" />
 
         @can('manage-account')
-            <x-ui.empty-state icon="squares-2x2" title="Crea tu primer espacio de trabajo" description="Dentro de él agregarás clientes, proyectos y los usuarios que trabajan en ellos.">
+            <x-ui.empty-state icon="squares-2x2" title="Crea tu primer espacio de trabajo" description="Dentro de él agregarás organizaciones, proyectos y los usuarios que trabajan en ellos.">
                 <x-button icon="plus" text="Nuevo espacio" sm :href="route('workspaces.index')" wire:navigate />
             </x-ui.empty-state>
         @else
@@ -13,7 +13,7 @@
         <x-ui.page-header :title="$this->greeting" :description="str(now()->translatedFormat('l j \\d\\e F'))->ucfirst()" />
 
         <x-ui.empty-state icon="eye-slash" title="Por ahora no hay contenido para ti"
-                          :description="'Tu acceso a '.$this->workspace->name.' está listo'.($this->clientNames !== [] ? ' como cliente de '.implode(', ', $this->clientNames) : '').'. Cuando se defina qué pueden ver los clientes, lo encontrarás aquí.'" />
+                          :description="'Tu acceso a '.$this->workspace->name.' está listo'.($this->clientNames !== [] ? ' como usuario de '.implode(', ', $this->clientNames) : '').'. Cuando se defina qué puedes ver, lo encontrarás aquí.'" />
     @else
     <div wire:poll.visible.60s class="space-y-8">
         <x-ui.page-header :title="$this->greeting" :description="$this->summary">

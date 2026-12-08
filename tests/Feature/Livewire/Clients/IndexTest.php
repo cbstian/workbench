@@ -3,6 +3,8 @@
 use App\Enums\WorkspaceRole;
 use App\Livewire\Clients\Index;
 use App\Models\Client;
+use App\Models\Page;
+use App\Models\Project;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -98,3 +100,30 @@ it('forbids anyone but the super admin (A-20)', function (WorkspaceRole $role) {
 
     $this->actingAs($user)->get(route('clients.index'))->assertForbidden();
 })->with(WorkspaceRole::cases());
+
+it('keeps the old /clients address working', function () {
+    [$owner] = superAdminWithWorkspace();
+
+    $this->actingAs($owner)->get('/clients')->assertRedirect('/organizaciones');
+});
+
+it('opens a quick view with the projects, users and latest pages of an organization', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Sistema Ventas']);
+    $project = Project::factory()->for($workspace)->for($client)->create(['name' => 'Servicio API']);
+    $clientUser = User::factory()->memberOf($workspace, WorkspaceRole::Client)->create(['name' => 'Carla Cliente']);
+    $clientUser->clients()->attach($client);
+    Page::factory()->forClient($client)->create(['title' => 'Mapa de servicios']);
+    Page::factory()->forProject($project)->create(['title' => 'Contrato de la API']);
+    Page::factory()->for($workspace)->create(['title' => 'Página del espacio']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->call('preview', $client->uuid)
+        ->assertSet('showPreview', true)
+        ->assertSeeText('Servicio API')
+        ->assertSeeText('Carla Cliente')
+        ->assertSeeText('Mapa de servicios')
+        ->assertSeeText('Contrato de la API')
+        ->assertDontSeeText('Página del espacio');
+});

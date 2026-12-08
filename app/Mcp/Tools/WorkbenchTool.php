@@ -143,7 +143,7 @@ abstract class WorkbenchTool extends Tool
             || mb_strtolower($client->name) === mb_strtolower(trim($nameOrUuid)));
 
         if ($client === null) {
-            throw new ToolError("No encontré el cliente «{$nameOrUuid}» en este espacio. Clientes: {$this->names($clients)}.");
+            throw new ToolError("No encontré la organización (client) «{$nameOrUuid}» en este espacio. Organizaciones: {$this->names($clients)}.");
         }
 
         return $client;

@@ -2,9 +2,11 @@
 
 namespace App\Livewire\Clients;
 
+use App\Livewire\Concerns\SummarizesClient;
 use App\Livewire\Concerns\WithCurrentWorkspace;
 use App\Livewire\Forms\ClientForm;
 use App\Models\Client;
+use App\Models\Page;
 use App\Support\Impersonation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -16,12 +18,14 @@ use Livewire\WithFileUploads;
 use TallStackUi\Traits\Interactions;
 
 /**
- * Clients of the current workspace, managed only by the super admin (E2, F-03).
+ * Organizations (clients) of the current workspace, managed only by the super
+ * admin (E2, F-03). Each row shows its projects, users and task progress; the
+ * quick view summarizes them with the latest documentation.
  */
-#[Title('Clientes')]
+#[Title('Organizaciones')]
 class Index extends Component
 {
-    use Interactions, WithCurrentWorkspace, WithFileUploads;
+    use Interactions, SummarizesClient, WithCurrentWorkspace, WithFileUploads;
 
     public ClientForm $form;
 
@@ -29,6 +33,10 @@ class Index extends Component
 
     #[Url(as: 'q', except: '')]
     public string $search = '';
+
+    public bool $showPreview = false;
+
+    public ?string $previewUuid = null;
 
     public function mount(): void
     {
@@ -45,10 +53,44 @@ class Index extends Component
 
         return $this->workspace->clients()
             ->when($this->search !== '', fn ($query) => $query->whereLike('name', $like))
-            ->withCount(['projects', 'users'])
-            ->with(['users' => fn ($query) => $query->whereNull('users.deactivated_at')->orderBy('users.name')])
+            ->withSummary()
             ->orderBy('name')
             ->get();
+    }
+
+    /**
+     * Open the quick view of an organization.
+     */
+    public function preview(string $uuid): void
+    {
+        $this->previewUuid = $this->findClient($uuid)->uuid;
+        $this->showPreview = true;
+
+        unset($this->previewClient, $this->previewPages);
+    }
+
+    /**
+     * Organization shown in the quick view, with what the modal reads.
+     */
+    #[Computed]
+    public function previewClient(): ?Client
+    {
+        if ($this->previewUuid === null) {
+            return null;
+        }
+
+        return $this->workspace->clients()->where('uuid', $this->previewUuid)->withSummary()->first();
+    }
+
+    /**
+     * Latest pages of the previewed organization and its projects.
+     *
+     * @return Collection<int, Page>
+     */
+    #[Computed]
+    public function previewPages(): Collection
+    {
+        return $this->previewClient !== null ? $this->recentClientPages($this->previewClient) : new Collection;
     }
 
     public function create(): void
@@ -76,15 +118,16 @@ class Index extends Component
         if ($this->form->client !== null) {
             $this->authorize('update', $this->form->client);
             $this->form->update();
-            $this->toast()->success('Cliente actualizado')->send();
+            $this->toast()->success('Organización actualizada')->send();
         } else {
             $this->authorize('create', [Client::class, $this->workspace]);
             $this->form->store(auth()->user());
-            $this->toast()->success('Cliente creado', 'Ya puedes relacionarle proyectos y usuarios cliente.')->send();
+            $this->toast()->success('Organización creada', 'Ya puedes relacionarle proyectos y usuarios cliente.')->send();
         }
 
         $this->showForm = false;
-        unset($this->clients);
+        unset($this->clients, $this->previewClient);
+        $this->dispatch('clients-changed');
     }
 
     /**
@@ -100,7 +143,7 @@ class Index extends Component
         $client = $this->findClient($uuid);
 
         $this->dialog()
-            ->question('¿Enviar «'.e($client->name).'» a la papelera?', 'Sus proyectos siguen activos, sin cliente visible, hasta que lo restaures.')
+            ->question('¿Enviar «'.e($client->name).'» a la papelera?', 'Sus proyectos siguen activos, sin organización, hasta que la restaures.')
             ->confirm('Enviar a la papelera', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();
@@ -113,8 +156,10 @@ class Index extends Component
 
         $client->delete();
 
-        $this->toast()->success('Cliente enviado a la papelera', 'Puedes restaurarlo desde la papelera.')->send();
+        $this->toast()->success('Organización enviada a la papelera', 'Puedes restaurarla desde la papelera.')->send();
+        $this->showPreview = false;
         unset($this->clients);
+        $this->dispatch('clients-changed');
     }
 
     /**

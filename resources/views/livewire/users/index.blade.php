@@ -78,7 +78,7 @@
                             </td>
                             <td class="px-4 py-3 text-ink-muted">
                                 @if ($memberRole === \App\Enums\WorkspaceRole::Client)
-                                    {{ $member->clients->pluck('name')->join(', ') ?: 'Sin clientes' }}
+                                    {{ $member->clients->pluck('name')->join(', ') ?: 'Sin organizaciones' }}
                                 @else
                                     {{ trans_choice('{0} Sin proyectos|{1} 1 proyecto|[2,*] :count proyectos', $member->projects_count) }}
                                 @endif
@@ -168,9 +168,9 @@
                  projects select into the clients one and the choice lands in project_ids. --}}
             @if ($form->isClientRole())
                 <div wire:key="user-form-clients">
-                    <x-select.styled label="Clientes *" wire:model="form.client_ids" :options="$this->clientOptions"
+                    <x-select.styled label="Organizaciones *" wire:model="form.client_ids" :options="$this->clientOptions"
                                      multiple searchable
-                                     hint="Un usuario cliente puede pertenecer a más de un cliente. Por ahora entra sin ver nada." />
+                                     hint="Un usuario cliente puede pertenecer a más de una organización. Por ahora entra sin ver nada." />
                 </div>
             @else
                 <div wire:key="user-form-projects">

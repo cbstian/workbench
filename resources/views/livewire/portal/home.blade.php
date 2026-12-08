@@ -61,7 +61,7 @@
                 @endif
             </x-ui.section>
 
-            <x-ui.section id="documentacion" title="Documentación" description="Páginas que el equipo comparte con todos sus clientes">
+            <x-ui.section id="documentacion" title="Documentación" description="Páginas que el equipo comparte contigo">
                 @if ($this->documentation->isEmpty())
                     <p class="text-sm text-ink-muted">Aún no hay documentación compartida.</p>
                 @else

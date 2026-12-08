@@ -12,9 +12,9 @@
         <x-textarea label="Descripción" wire:model="form.description" rows="3" />
     </div>
 
-    <x-select.styled label="Cliente" wire:model="form.client_id" :options="$clientOptions"
-                     searchable :placeholder="'Sin cliente'"
-                     hint="Opcional: un proyecto puede no tener cliente." />
+    <x-select.styled label="Organización" wire:model="form.client_id" :options="$clientOptions"
+                     searchable :placeholder="'Sin organización'"
+                     hint="Opcional: agrupa el proyecto con otros de la misma organización." />
 
     <div class="pt-6">
         <x-toggle label="Visible para el cliente" wire:model="form.is_visible_to_client" />

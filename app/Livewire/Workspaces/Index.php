@@ -93,7 +93,7 @@ class Index extends Component
                 app(CurrentWorkspace::class)->switchTo($workspace);
             }
 
-            $this->toast()->success('Espacio creado', 'Ábrelo para crear sus clientes, proyectos y usuarios.')->send();
+            $this->toast()->success('Espacio creado', 'Ábrelo para crear sus organizaciones, proyectos y usuarios.')->send();
         }
 
         $this->showForm = false;
@@ -119,7 +119,7 @@ class Index extends Component
         $workspace = $this->findWorkspace($uuid);
 
         $this->dialog()
-            ->question('¿Enviar «'.e($workspace->name).'» a la papelera?', 'Sus clientes, proyectos y wiki quedan ocultos hasta que lo restaures.')
+            ->question('¿Enviar «'.e($workspace->name).'» a la papelera?', 'Sus organizaciones, proyectos y wiki quedan ocultos hasta que lo restaures.')
             ->confirm('Enviar a la papelera', 'delete', $uuid)
             ->cancel('Cancelar')
             ->send();

@@ -16,6 +16,14 @@ class ClientPolicy
         return $user->ownsWorkspace($workspace);
     }
 
+    /**
+     * Open the detail page of an organization.
+     */
+    public function view(User $user, Client $client): bool
+    {
+        return $user->ownsWorkspace($client->workspace);
+    }
+
     public function create(User $user, Workspace $workspace): bool
     {
         return $user->ownsWorkspace($workspace);

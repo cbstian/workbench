@@ -1,16 +1,31 @@
 @php
-    $wikiTitle = $project ? 'Wiki de '.$project->name : 'Wiki del espacio';
-    $wikiUrl = $project ? route('projects.wiki', $project) : route('wiki.index');
-    $breadcrumbs = $project
-        ? [['label' => 'Proyectos', 'link' => route('projects.index')], ['label' => $project->name, 'link' => route('projects.show', $project)], ['label' => 'Wiki']]
-        : [['label' => 'Inicio', 'link' => route('dashboard')], ['label' => 'Wiki del espacio']];
+    [$wikiTitle, $wikiUrl, $wikiIcon, $wikiDescription, $breadcrumbs] = match (true) {
+        $project !== null => [
+            'Wiki de '.$project->name,
+            route('projects.wiki', $project),
+            $project->icon ?? '📚',
+            'Documentación del proyecto. La ven y editan su equipo y el Super admin.',
+            [['label' => 'Proyectos', 'link' => route('projects.index')], ['label' => $project->name, 'link' => route('projects.show', $project)], ['label' => 'Wiki']],
+        ],
+        $client !== null => [
+            'Wiki de '.$client->name,
+            route('clients.wiki', $client),
+            '🏢',
+            'Documentación de la organización. Solo la ve y edita el Super admin; las páginas visibles para el cliente aparecen en el portal de sus usuarios.',
+            [['label' => 'Organizaciones', 'link' => route('clients.index')], ['label' => $client->name, 'link' => route('clients.show', $client)], ['label' => 'Wiki']],
+        ],
+        default => [
+            'Wiki del espacio',
+            route('wiki.index'),
+            '📚',
+            'Documentación del espacio de trabajo. Solo la ve y edita el Super admin.',
+            [['label' => 'Inicio', 'link' => route('dashboard')], ['label' => 'Wiki del espacio']],
+        ],
+    };
 @endphp
 
 <x-ui.page>
-    <x-ui.page-header :title="$wikiTitle" :icon="$project?->icon ?? '📚'" :breadcrumbs="$breadcrumbs"
-                      :description="$project
-                          ? 'Documentación del proyecto. La ven y editan su equipo y el Super admin.'
-                          : 'Documentación del espacio de trabajo. Solo la ve y edita el Super admin.'">
+    <x-ui.page-header :title="$wikiTitle" :icon="$wikiIcon" :breadcrumbs="$breadcrumbs" :description="$wikiDescription">
         <x-slot:actions>
             <x-button icon="plus" text="Nueva página" sm wire:click="create" />
         </x-slot:actions>

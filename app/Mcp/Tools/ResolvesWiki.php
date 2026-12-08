@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use Illuminate\Support\Collection;
@@ -34,10 +35,10 @@ trait ResolvesWiki
      *
      * @return Collection<int, Page>
      */
-    protected function activeTree(?Project $project): Collection
+    protected function activeTree(?Project $project, ?Client $client = null): Collection
     {
         $pages = Page::query()
-            ->inWiki($this->workspace(), $project)
+            ->inWiki($this->workspace(), $project, $client)
             ->orderBy('position')
             ->get(['id', 'uuid', 'parent_id', 'title', 'icon', 'position', 'is_visible_to_client', 'updated_at'])
             ->keyBy('id');

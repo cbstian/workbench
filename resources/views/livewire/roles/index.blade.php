@@ -5,7 +5,7 @@
     <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div class="rounded-lg border border-line bg-surface p-4">
             <x-badge text="Super admin" color="primary" round />
-            <p class="mt-2 text-sm text-ink-muted">Dueño de la cuenta. Crea espacios, clientes, proyectos y usuarios, y tiene todos los permisos en sus espacios.</p>
+            <p class="mt-2 text-sm text-ink-muted">Dueño de la cuenta. Crea espacios, organizaciones, proyectos y usuarios, y tiene todos los permisos en sus espacios.</p>
         </div>
         @foreach ($this->roles as $role)
             <div wire:key="role-{{ $role->value }}" class="rounded-lg border border-line bg-surface p-4">
