@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[IsDestructive]
-#[Description('Envía una tarea (con sus subtareas) a la papelera. Se puede restaurar desde la Papelera de Workbench.')]
+#[Description('Envía una tarea (con sus subtareas) a la papelera. Se puede restaurar desde la Papelera de Workbench. Úsala solo si te piden borrar o descartar la tarea; para cerrarla sin borrarla, usa update-task con un estado de categoría completed o cancelled.')]
 class DeleteTaskTool extends WorkbenchTool
 {
     public function handle(Request $request, DeleteTask $deleteTask): Response

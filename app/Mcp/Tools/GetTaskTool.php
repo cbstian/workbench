@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Muestra el detalle de una tarea: descripción (Markdown), subtareas y los últimos comentarios internos.')]
+#[Description('Muestra el detalle de una tarea: descripción (Markdown), subtareas y los últimos comentarios internos. Úsala cuando ya tienes el UUID (de list-tasks o project-overview) y necesitas leer la tarea completa antes de editarla, comentarla o resumirla.')]
 class GetTaskTool extends WorkbenchTool
 {
     private const int COMMENTS = 20;

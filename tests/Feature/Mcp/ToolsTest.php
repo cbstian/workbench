@@ -19,12 +19,14 @@ use App\Mcp\Tools\GetWikiPageTool;
 use App\Mcp\Tools\ListProjectsTool;
 use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\ListWikiPagesTool;
+use App\Mcp\Tools\ProjectOverviewTool;
 use App\Mcp\Tools\UpdateProjectTool;
 use App\Mcp\Tools\UpdateTaskTool;
 use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskComment;
 use App\Models\TaskRecurrence;
 use App\Models\User;
 use App\Models\Workspace;
@@ -60,11 +62,23 @@ function mcpAs(User $user, Workspace $workspace): WorkbenchServer|PendingTestRes
 it('lists only the projects the admin works on', function () {
     ['workspace' => $workspace, 'admin' => $admin] = mcpWorkspace();
 
-    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class, ['detail' => 'full'])
         ->assertOk()
         ->assertSee('Sitio web')
         ->assertSee('mario@example.com')
         ->assertDontSee('Proyecto ajeno');
+});
+
+it('lists projects in one line each unless the full detail is asked for', function () {
+    ['workspace' => $workspace, 'admin' => $admin] = mcpWorkspace();
+
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)
+        ->assertOk()
+        ->assertSee(['Sitio web', '"state":'])
+        ->assertDontSee(['mario@example.com', '"statuses":', '"labels":']);
+
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class, ['detail' => 'otro'])
+        ->assertHasErrors();
 });
 
 it('lets the super admin reach every project of the workspace', function () {
@@ -224,6 +238,60 @@ it('lists open tasks and filters by assignee', function () {
         ->assertDontSee('Abierta sin asignar');
 });
 
+it('lists tasks in one line each unless the full detail is asked for', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $project->taskLabels()->create(['name' => 'Urgente-cliente']);
+    Task::factory()->for($project)->create(['name' => 'Con etiqueta'])->labels()->attach($project->taskLabels()->sole());
+
+    mcpAs($admin, $workspace)->tool(ListTasksTool::class)
+        ->assertOk()
+        ->assertSee(['Con etiqueta', '"project":"Sitio web"'])
+        ->assertDontSee(['Urgente-cliente', '"url":']);
+
+    mcpAs($admin, $workspace)->tool(ListTasksTool::class, ['detail' => 'full'])
+        ->assertOk()
+        ->assertSee(['Urgente-cliente', '"url":']);
+});
+
+it('gives the overview of a project in one call', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'member' => $member, 'project' => $project, 'otherProject' => $otherProject] = mcpWorkspace();
+    $started = $project->statuses()->where('name', 'En curso')->value('id');
+    $overdue = Task::factory()->for($project)->create(['name' => 'Vencida', 'ends_on' => today()->subDays(3)]);
+    $overdue->assignees()->attach($member, ['assigned_by_id' => $admin->id]);
+    Task::factory()->for($project)->create(['name' => 'Por vencer', 'ends_on' => today()->addDays(5), 'status_id' => $started]);
+    Task::factory()->for($project)->create(['name' => 'Lejana', 'ends_on' => today()->addDays(60)]);
+    Task::factory()->for($project)->create(['name' => 'Cerrada vencida', 'ends_on' => today()->subDay(), 'status_id' => $project->statuses()->where('name', 'Hecho')->value('id')]);
+    Task::factory()->for($otherProject)->create(['name' => 'De otro proyecto', 'ends_on' => today()->subDay()]);
+    TaskComment::factory()->for($overdue)->for($admin)->create(['body' => 'Falta la aprobación']);
+
+    $response = mcpAs($admin, $workspace)->tool(ProjectOverviewTool::class, ['project' => $project->uuid])
+        ->assertOk()
+        ->assertSee([
+            '"team":[',
+            'mario@example.com',
+            '{"status":"Backlog","category":"backlog","count":2}',
+            '{"status":"En curso","category":"started","count":1}',
+            '"unassigned_open_tasks":2',
+            '"overdue":{"total":1,"tasks":[{"uuid":"'.$overdue->uuid.'","name":"Vencida"',
+            '"until":"'.today()->addDays(14)->toDateString().'","total":1',
+            '"in_progress":{"total":1,"tasks":[{"uuid":',
+            'Falta la aprobación',
+        ])
+        ->assertDontSee(['Cerrada vencida', 'De otro proyecto', '"Hecho","category":"completed","count"']);
+
+    mcpAs($admin, $workspace)->tool(ProjectOverviewTool::class, ['project' => $project->uuid, 'upcoming_days' => 90])
+        ->assertSee('"total":2,"tasks":[{"uuid"');
+});
+
+it('does not give the overview of a project outside the team', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'otherProject' => $otherProject] = mcpWorkspace();
+    Task::factory()->for($otherProject)->create(['name' => 'Secreta']);
+
+    mcpAs($admin, $workspace)->tool(ProjectOverviewTool::class, ['project' => $otherProject->uuid])
+        ->assertHasErrors()
+        ->assertDontSee('Secreta');
+});
+
 it('comments on the internal thread and shows the comment in the task', function () {
     ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
     $task = Task::factory()->for($project)->create();
@@ -288,6 +356,7 @@ it('registers the project, label, status and team tools', function () {
         'CreateLabelTool',
         'CreateProjectStatusTool',
         'AddProjectMemberTool',
+        'ProjectOverviewTool',
     );
 });
 
@@ -457,7 +526,7 @@ it('creates a label and lists it with the project', function () {
     expect($label->name)->toBe('Importación')
         ->and($label->color)->toBe('#aa00cc');
 
-    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class, ['detail' => 'full'])
         ->assertOk()
         ->assertSee('Importación');
 });
@@ -523,7 +592,7 @@ it('creates a project status with its category', function () {
         ->and($status->is_initial)->toBeFalse()
         ->and($status->position)->toBe(6144);
 
-    mcpAs($admin, $workspace)->tool(ListProjectsTool::class)->assertOk()->assertSee('Revisión');
+    mcpAs($admin, $workspace)->tool(ListProjectsTool::class, ['detail' => 'full'])->assertOk()->assertSee('Revisión');
 });
 
 it('rejects an invalid or duplicate project status', function () {

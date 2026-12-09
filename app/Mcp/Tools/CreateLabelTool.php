@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Crea una etiqueta de tarea en un proyecto. No hay etiquetas por defecto. Las etiquetas existentes salen en list-projects, por nombre.')]
+#[Description('Crea una etiqueta de tarea en un proyecto. No hay etiquetas por defecto. Úsala solo cuando la etiqueta que necesitas no existe; las existentes salen en project-overview o list-projects (detail: full), por nombre.')]
 class CreateLabelTool extends WorkbenchTool
 {
     public function handle(Request $request, CreateTaskLabel $createTaskLabel): Response

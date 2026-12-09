@@ -7,29 +7,33 @@ use App\Models\Page;
 use App\Models\Project;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Lista los proyectos del espacio de trabajo a los que tienes acceso, con su estado (state: active, paused, overdue, completed, empty) y avance de tareas, sus estados, prioridades de tarea, etiquetas, prioridad del proyecto e integrantes del equipo; y, para el Super admin, las organizaciones (clients) del espacio. Úsalo primero para conocer los nombres válidos al crear o editar tareas.')]
+#[Description('Lista los proyectos del espacio de trabajo a los que tienes acceso. Úsala para empezar: ubicar un proyecto y su UUID o ver de un vistazo cómo va cada uno. Por defecto (detail: summary) cada proyecto trae su estado (state: active, paused, overdue, completed, empty), avance de tareas, organización, prioridad y fecha de término; con detail: full trae además sus estados, prioridades de tarea, etiquetas e integrantes del equipo, que son los nombres válidos al crear o editar tareas. Para un solo proyecto, project-overview entrega ese detalle junto con sus tareas pendientes. Al Super admin también le muestra las organizaciones (clients) del espacio.')]
 class ListProjectsTool extends WorkbenchTool
 {
     public function handle(Request $request): Response
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:255'],
+            'detail' => ['nullable', Rule::in(['summary', 'full'])],
         ]);
+
+        $full = ($validated['detail'] ?? 'summary') === 'full';
 
         $projects = Project::query()
             ->visibleTo($this->user(), $this->workspace())
             ->search($validated['search'] ?? null)
-            ->with(['client', 'statuses', 'priorities', 'taskLabels', 'members'])
+            ->with($full ? ['client', 'statuses', 'priorities', 'taskLabels', 'members'] : ['client'])
             ->withTaskCounts()
             ->orderBy('name')
             ->get()
-            ->map(fn (Project $project): array => $this->projectSummary($project));
+            ->map(fn (Project $project): array => $full ? $this->projectSummary($project) : $this->projectRow($project));
 
         return Response::json([
             'workspace' => $this->workspace()->name,
@@ -67,6 +71,7 @@ class ListProjectsTool extends WorkbenchTool
     {
         return [
             'search' => $schema->string()->description('Texto para filtrar por nombre o descripción del proyecto.'),
+            'detail' => $schema->string()->enum(['summary', 'full'])->description('summary: una línea por proyecto. full: agrega estados, prioridades de tarea, etiquetas, equipo y permisos de cada proyecto.')->default('summary'),
         ];
     }
 }

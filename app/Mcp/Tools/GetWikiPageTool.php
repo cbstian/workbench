@@ -10,7 +10,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Lee una página de wiki: título y contenido en Markdown, con sus subpáginas y su visibilidad para el cliente (en la wiki del espacio, con qué clientes está compartida), con avisos si una página padre impide que el cliente la vea.')]
+#[Description('Lee una página de wiki: título y contenido en Markdown, con sus subpáginas y su visibilidad para el cliente (en la wiki del espacio, con qué clientes está compartida), con avisos si una página padre impide que el cliente la vea. Úsala antes de editar una página, para no pisar su contenido.')]
 class GetWikiPageTool extends WorkbenchTool
 {
     use HandlesPageVisibility;

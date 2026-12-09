@@ -11,7 +11,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Publica un comentario en el hilo interno de una tarea (el cliente no lo ve). Menciona con @Nombre a integrantes del equipo para notificarlos.')]
+#[Description('Publica un comentario en el hilo interno de una tarea (el cliente no lo ve). Úsala para dejar avances, preguntas o acuerdos sobre una tarea sin cambiar sus datos. Menciona con @Nombre a integrantes del equipo para notificarlos.')]
 class CommentOnTaskTool extends WorkbenchTool
 {
     public function handle(Request $request, PostComment $postComment): Response

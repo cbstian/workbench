@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Agrega a un admin o miembro del espacio al equipo de un proyecto, por email. Tiene que pertenecer ya al espacio; un usuario cliente no puede entrar al equipo. Las tareas solo se asignan a integrantes del equipo. Solo el Super admin puede modificar el equipo.')]
+#[Description('Agrega a un admin o miembro del espacio al equipo de un proyecto, por email. Úsala cuando necesitas asignar una tarea a alguien que aún no está en el equipo. Tiene que pertenecer ya al espacio; un usuario cliente no puede entrar al equipo. Las tareas solo se asignan a integrantes del equipo. Solo el Super admin puede modificar el equipo.')]
 class AddProjectMemberTool extends WorkbenchTool
 {
     public function handle(Request $request, AddProjectMembers $addProjectMembers): Response

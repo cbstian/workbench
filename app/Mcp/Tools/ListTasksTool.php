@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Busca tareas (y subtareas) en los proyectos a los que tienes acceso. Por defecto excluye las tareas cerradas (completadas o canceladas). Resultados paginados.')]
+#[Description('Busca tareas (y subtareas) en los proyectos a los que tienes acceso, filtrando por proyecto, responsable, categoría de estado o texto. Úsala para encontrar el UUID de una tarea o responder preguntas como «qué tiene pendiente X». Para el panorama de un proyecto (vencidas, por vencer, en curso) usa project-overview, que lo resuelve en una llamada. Por defecto excluye las cerradas (completadas o canceladas) y devuelve una línea por tarea (detail: compact); detail: full agrega etiquetas, fechas, recurrencia y enlace. La descripción y los comentarios están en get-task. Resultados paginados.')]
 class ListTasksTool extends WorkbenchTool
 {
     private const int DEFAULT_LIMIT = 50;
@@ -30,6 +30,7 @@ class ListTasksTool extends WorkbenchTool
             'include_closed' => ['nullable', 'boolean'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:200'],
             'page' => ['nullable', 'integer', 'min:1'],
+            'detail' => ['nullable', Rule::in(['compact', 'full'])],
         ], attributes: [
             'status_category' => 'categoría de estado',
             'assignee' => 'responsable',
@@ -42,6 +43,7 @@ class ListTasksTool extends WorkbenchTool
         $limit = $validated['limit'] ?? self::DEFAULT_LIMIT;
         $page = $validated['page'] ?? 1;
         $search = $validated['search'] ?? null;
+        $full = ($validated['detail'] ?? 'compact') === 'full';
 
         $query = Task::query()
             ->whereIn('project_id', $projectIds)
@@ -60,7 +62,7 @@ class ListTasksTool extends WorkbenchTool
         $total = (clone $query)->count();
 
         $tasks = $query
-            ->with(['project', 'status', 'priority', 'assignees', 'labels', 'parent', 'recurrence'])
+            ->with($full ? ['project', 'status', 'priority', 'assignees', 'labels', 'parent', 'recurrence'] : ['project', 'status', 'priority', 'assignees', 'parent'])
             ->orderBy('project_id')->orderBy('position')->orderBy('id')
             ->forPage($page, $limit)
             ->get();
@@ -69,7 +71,7 @@ class ListTasksTool extends WorkbenchTool
             'total' => $total,
             'page' => $page,
             'has_more' => $page * $limit < $total,
-            'tasks' => $tasks->map(fn (Task $task): array => $this->taskSummary($task))->all(),
+            'tasks' => $tasks->map(fn (Task $task): array => $full ? $this->taskSummary($task) : $this->taskRow($task))->all(),
         ]);
     }
 
@@ -86,6 +88,7 @@ class ListTasksTool extends WorkbenchTool
             'include_closed' => $schema->boolean()->description('Incluir tareas completadas o canceladas.')->default(false),
             'limit' => $schema->integer()->description('Tareas por página (máximo 200).')->default(self::DEFAULT_LIMIT),
             'page' => $schema->integer()->description('Página, desde 1.')->default(1),
+            'detail' => $schema->string()->enum(['compact', 'full'])->description('compact: una línea por tarea. full: agrega UUID del proyecto, etiquetas, fechas, recurrencia y enlace.')->default('compact'),
         ];
     }
 }

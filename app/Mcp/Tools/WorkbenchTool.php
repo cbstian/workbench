@@ -250,6 +250,32 @@ abstract class WorkbenchTool extends Tool
     }
 
     /**
+     * One line of a project for compact lists: identity, state and progress,
+     * without its workflow (statuses, priorities, labels) or team.
+     *
+     * @return array<string, mixed>
+     */
+    protected function projectRow(Project $project): array
+    {
+        $this->loadTaskCounts($project);
+        $state = $project->state();
+
+        return [
+            'uuid' => $project->uuid,
+            'name' => $project->name,
+            'client' => $project->client?->name,
+            'priority' => $project->priority->value,
+            'due_on' => $project->due_on?->toDateString(),
+            'state' => $state->value,
+            'tasks' => [
+                'total' => (int) $project->getAttribute('tasks_count'),
+                'closed' => (int) $project->getAttribute('closed_tasks_count'),
+                'overdue' => (int) $project->getAttribute('open_overdue_tasks_count'),
+            ],
+        ];
+    }
+
+    /**
      * Root-task counts behind the project state, when the query did not load
      * them with withTaskCounts().
      */
@@ -296,6 +322,28 @@ abstract class WorkbenchTool extends Tool
                 'next_occurrence_on' => $recurrence->next_occurrence_on?->toDateString(),
             ],
             'url' => route('tasks.show', $task),
+        ];
+    }
+
+    /**
+     * One line of a task for compact lists. get-task gives the rest.
+     *
+     * @return array<string, mixed>
+     */
+    protected function taskRow(Task $task): array
+    {
+        $task->loadMissing(['project', 'status', 'priority', 'assignees', 'parent']);
+
+        return [
+            'uuid' => $task->uuid,
+            'name' => $task->name,
+            'project' => $task->project->name,
+            'parent_task' => $task->parent?->uuid,
+            'status' => $task->status?->name,
+            'priority' => $task->priority?->name,
+            'assignees' => $task->assignees->pluck('email')->values()->all(),
+            'ends_on' => $task->ends_on?->toDateString(),
+            'recurring' => $task->recurrence_id !== null,
         ];
     }
 

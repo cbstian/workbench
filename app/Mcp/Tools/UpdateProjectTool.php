@@ -12,7 +12,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
-#[Description('Edita los datos de un proyecto. Solo cambian los campos que envíes. Para quitar la descripción, el icono, la organización (client) o la fecha de término, envía null. La prioridad del proyecto es la del tablero (none, low, medium, high, urgent), distinta de las prioridades de las tareas.')]
+#[Description('Edita los datos de un proyecto: nombre, descripción, icono, organización, prioridad, fecha de término, pausa o visibilidad para el cliente. No toca sus tareas, estados ni equipo. Solo cambian los campos que envíes. Para quitar la descripción, el icono, la organización (client) o la fecha de término, envía null. La prioridad del proyecto es la del tablero (none, low, medium, high, urgent), distinta de las prioridades de las tareas.')]
 class UpdateProjectTool extends WorkbenchTool
 {
     public function handle(Request $request, SetProjectPause $setProjectPause): Response

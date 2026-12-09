@@ -13,7 +13,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Crea un proyecto en el espacio de trabajo de esta conexión, con los estados y prioridades por defecto y sin etiquetas. Solo el Super admin puede crear proyectos. El equipo inicial se indica con emails de admins o miembros del espacio; el Super admin no queda en el equipo salvo que su email esté en team.')]
+#[Description('Crea un proyecto en el espacio de trabajo de esta conexión, con los estados y prioridades por defecto y sin etiquetas. Úsala solo para un proyecto nuevo (revisa antes con list-projects que no exista). Solo el Super admin puede crear proyectos. El equipo inicial se indica con emails de admins o miembros del espacio; el Super admin no queda en el equipo salvo que su email esté en team.')]
 class CreateProjectTool extends WorkbenchTool
 {
     public function handle(Request $request, CreateProject $createProject, SetProjectPause $setProjectPause): Response

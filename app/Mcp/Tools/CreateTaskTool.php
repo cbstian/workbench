@@ -10,7 +10,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Crea una tarea en un proyecto, o una subtarea si indicas parent_task (solo un nivel). Estado, prioridad y etiquetas van por nombre; responsables por email de integrantes del equipo. Sin estado ni prioridad se usan los iniciales del proyecto.')]
+#[Description('Crea una tarea en un proyecto, o una subtarea si indicas parent_task (solo un nivel). Estado, prioridad y etiquetas van por nombre; responsables por email de integrantes del equipo. Sin estado ni prioridad se usan los iniciales del proyecto. Si no conoces los nombres válidos, consúltalos antes con project-overview o list-projects (detail: full); si un nombre no existe, el error lista los disponibles.')]
 class CreateTaskTool extends WorkbenchTool
 {
     public function handle(Request $request, CreateTask $createTask): Response

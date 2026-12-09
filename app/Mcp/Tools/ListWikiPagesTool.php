@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Lista las páginas de una wiki: la de un proyecto (project), la propia de una organización (organization, solo Super admin), o la del espacio de trabajo si no indicas ninguno (solo Super admin). Devuelve el árbol plano con el padre de cada página y su visibilidad para el cliente: is_visible_to_client, effectively_visible (si de verdad la ve, considerando páginas padre y proyecto) y, en la wiki del espacio, shared_with_clients.')]
+#[Description('Lista las páginas de una wiki: la de un proyecto (project), la propia de una organización (organization, solo Super admin), o la del espacio de trabajo si no indicas ninguno (solo Super admin). Úsala para ubicar el UUID de una página o decidir dónde crear una nueva; para leer el contenido usa get-wiki-page. Devuelve el árbol plano con el padre de cada página y su visibilidad para el cliente: is_visible_to_client, effectively_visible (si de verdad la ve, considerando páginas padre y proyecto) y, en la wiki del espacio, shared_with_clients.')]
 class ListWikiPagesTool extends WorkbenchTool
 {
     use ResolvesWiki;

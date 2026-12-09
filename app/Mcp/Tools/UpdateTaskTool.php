@@ -11,7 +11,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsIdempotent;
 
 #[IsIdempotent]
-#[Description('Edita una tarea. Solo cambian los campos que envíes: para vaciar descripción o fechas envía null. assignees y labels reemplazan la lista completa cuando se envían. Para completar una tarea, cambia su estado a uno de categoría "completed".')]
+#[Description('Edita una tarea: nombre, descripción, estado, prioridad, responsables, etiquetas o fechas. Úsala también para completar, reabrir, reasignar o reprogramar. Solo cambian los campos que envíes: para vaciar descripción o fechas envía null. assignees y labels reemplazan la lista completa cuando se envían. Para completar una tarea, cambia su estado a uno de categoría "completed".')]
 class UpdateTaskTool extends WorkbenchTool
 {
     public function handle(Request $request, UpdateTask $updateTask): Response

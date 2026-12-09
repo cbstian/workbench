@@ -9,7 +9,7 @@ use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\Server\Attributes\Description;
 
-#[Description('Crea un estado de tarea en un proyecto. La categoría es el significado fijo (backlog, unstarted, started, completed, cancelled); el nombre es libre. El estado nuevo no reemplaza al inicial. Los estados existentes salen en list-projects.')]
+#[Description('Crea un estado de tarea en un proyecto. La categoría es el significado fijo (backlog, unstarted, started, completed, cancelled); el nombre es libre. El estado nuevo no reemplaza al inicial. Úsala solo cuando el flujo del proyecto necesita una columna nueva; los estados existentes salen en project-overview o list-projects (detail: full).')]
 class CreateProjectStatusTool extends WorkbenchTool
 {
     public function handle(Request $request, CreateProjectStatus $createProjectStatus): Response
