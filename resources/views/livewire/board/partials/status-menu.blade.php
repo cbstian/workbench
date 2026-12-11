@@ -6,11 +6,14 @@
 
     One menu for the whole board, kept out of Livewire's morphing
     (wire:ignore) so the 60-second refresh never resets it. Fixed position, so
-    the scrolling board does not clip it; it closes on scroll and resize.
+    the scrolling board does not clip it. It closes when its icon is clicked
+    again, on a press anywhere else (captured, since task chips stop their
+    clicks), when a task or the other menu opens, on Esc, scroll and resize.
 --}}
 <div wire:ignore
      x-data="{
          open: false,
+         trigger: null,
          task: null,
          name: '',
          current: null,
@@ -18,6 +21,11 @@
          x: 0,
          y: 0,
          show(detail) {
+             if (this.open && this.trigger === detail.trigger) {
+                 this.open = false
+                 return
+             }
+             this.trigger = detail.trigger
              this.task = detail.task
              this.name = detail.name
              this.current = detail.current
@@ -48,8 +56,11 @@
      x-on:board-status-menu.window="show($event.detail)"
      x-on:keydown.escape.window.capture="if (open) { open = false; $event.preventDefault() }"
      x-on:scroll.window.capture="open = false"
-     x-on:resize.window="open = false">
-    <div x-ref="menu" x-cloak x-show="open" x-on:click.outside="open = false"
+     x-on:resize.window="open = false"
+     x-on:pointerdown.window.capture="if (open && ! $refs.menu.contains($event.target) && ! trigger?.contains($event.target)) { open = false }"
+     x-on:task-panel-open.window="open = false"
+     x-on:board-checklist-menu.window="open = false">
+    <div x-ref="menu" x-cloak x-show="open"
          x-bind:style="`left: ${x}px; top: ${y}px`"
          class="fixed z-[60] w-48 rounded-md border border-edge bg-elevated p-1 text-xs text-ink shadow-lg"
          role="menu" x-bind:aria-label="`Estado de «${name}»`" data-board-status-menu>

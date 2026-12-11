@@ -46,7 +46,7 @@
                  init() { document.documentElement.style.overflow = 'hidden' },
                  destroy() { document.documentElement.style.overflow = '' },
              }"
-             x-on:keydown.escape.window="if (! $event.defaultPrevented && ! $event.target.closest('input, textarea, select, [data-floating]') && ! document.querySelector('[data-task-panel][data-open=yes]')) { $wire.set('focus', false) }"
+             x-on:keydown.escape.window="if (! $event.defaultPrevented && ! $event.target.closest('input, textarea, select, [data-floating]') && ! document.querySelector('[data-task-panel][data-open=yes]')) { document.fullscreenElement ? document.exitFullscreen() : $wire.set('focus', false) }"
              role="dialog" aria-modal="true" aria-label="Pizarra sin distracciones"
          @endif
          @class(['fixed inset-0 z-50 flex flex-col bg-canvas' => $focus])>
@@ -59,8 +59,9 @@
             <x-button icon="chevron-left" text="Anterior" sm flat wire:click="previousWeek" />
             <x-button text="Hoy" sm flat wire:click="currentWeek" />
             <x-button icon="chevron-right" text="Siguiente" sm flat wire:click="nextWeek" />
+            {{-- Keyboard Lock (Chromium) lets Esc reach the page in fullscreen: it closes a menu or the panel first, then leaves fullscreen. Holding Esc still exits. --}}
             <div x-data="{ full: !! document.fullscreenElement }" x-on:fullscreenchange.document="full = !! document.fullscreenElement" x-show="document.fullscreenEnabled">
-                <x-button sm flat x-on:click="full ? document.exitFullscreen() : document.documentElement.requestFullscreen()">
+                <x-button sm flat x-on:click="full ? document.exitFullscreen() : document.documentElement.requestFullscreen().then(() => navigator.keyboard?.lock?.(['Escape'])).catch(() => {})">
                     <span x-text="full ? 'Salir de pantalla completa' : 'Pantalla completa'">Pantalla completa</span>
                 </x-button>
             </div>

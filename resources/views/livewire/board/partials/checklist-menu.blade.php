@@ -6,12 +6,14 @@
     replaces the list shown.
 
     Same approach as board/partials/status-menu: one menu, kept out of
-    Livewire's morphing (wire:ignore), fixed position, closed on outside
-    scroll and resize.
+    Livewire's morphing (wire:ignore), fixed position, the same ways to close
+    (its icon again, a press elsewhere, opening a task or the other menu, Esc,
+    outside scroll and resize).
 --}}
 <div wire:ignore
      x-data="{
          open: false,
+         trigger: null,
          task: null,
          name: '',
          items: [],
@@ -21,6 +23,11 @@
          y: 0,
          get done() { return this.items.filter((item) => item.done).length },
          show(detail) {
+             if (this.open && this.trigger === detail.trigger) {
+                 this.open = false
+                 return
+             }
+             this.trigger = detail.trigger
              this.task = detail.task
              this.name = detail.name
              this.items = detail.items
@@ -58,8 +65,11 @@
      x-on:board-checklist-menu.window="show($event.detail)"
      x-on:keydown.escape.window.capture="if (open) { open = false; $event.preventDefault() }"
      x-on:scroll.window.capture="if (open && ! $refs.menu.contains($event.target)) { open = false }"
-     x-on:resize.window="open = false">
-    <div x-ref="menu" x-cloak x-show="open" x-on:click.outside="open = false"
+     x-on:resize.window="open = false"
+     x-on:pointerdown.window.capture="if (open && ! $refs.menu.contains($event.target) && ! trigger?.contains($event.target)) { open = false }"
+     x-on:task-panel-open.window="open = false"
+     x-on:board-status-menu.window="open = false">
+    <div x-ref="menu" x-cloak x-show="open"
          x-bind:style="`left: ${x}px; top: ${y}px`"
          class="fixed z-[60] w-72 rounded-md border border-edge bg-elevated p-2 text-xs text-ink shadow-lg"
          role="dialog" x-bind:aria-label="`Lista de verificación de «${name}»`" data-board-checklist-menu>
