@@ -4,12 +4,14 @@ namespace App\Livewire\Board;
 
 use App\Actions\Board\ReorderBoardProject;
 use App\Actions\Projects\SetProjectPause;
+use App\Actions\Tasks\MoveTask;
 use App\Enums\Permission;
 use App\Enums\ProjectPriorityLevel;
 use App\Livewire\Concerns\WithCurrentWorkspace;
 use App\Models\BoardProjectHide;
 use App\Models\Client;
 use App\Models\Project;
+use App\Models\ProjectStatus;
 use App\Models\Task;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\View\View;
@@ -193,6 +195,36 @@ class Index extends Component
         unset($this->rows);
     }
 
+    /**
+     * Quick status change from a task on the board, without opening the panel.
+     * The task goes to the end of that status column, like a kanban drop.
+     */
+    public function setTaskStatus(string $taskUuid, int|string $statusId): void
+    {
+        $task = Task::query()
+            ->whereIn('project_id', Project::query()->visibleTo(auth()->user(), $this->workspace)->select('id'))
+            ->where('uuid', $taskUuid)
+            ->firstOrFail();
+
+        if (auth()->user()->cannot('update', $task)) {
+            $this->toast()->warning('No puedes cambiar esta tarea', 'Solo la editan los admins del proyecto y quienes la tienen asignada.')->send();
+
+            return;
+        }
+
+        $status = ProjectStatus::query()
+            ->where('project_id', $task->project_id)
+            ->findOrFail((int) $statusId);
+
+        if ($task->status_id !== $status->id) {
+            app(MoveTask::class)->handle($task, auth()->user(), $status, null, null);
+            $this->toast()->success('Estado actualizado', '«'.e($task->name).'» quedó en '.e($status->name).'.')->send();
+        }
+
+        unset($this->rows);
+        $this->dispatch('tasks-changed');
+    }
+
     public function hideProject(string $projectUuid): void
     {
         $project = $this->project($projectUuid);
@@ -291,6 +323,57 @@ class Index extends Component
     }
 
     /**
+     * Ids of the projects on screen where the user may edit at least some
+     * tasks, so the quick status menu shows only there. TaskPolicy::update
+     * still decides each change.
+     *
+     * @return array<int, true>
+     */
+    #[Computed]
+    public function editableProjectIds(): array
+    {
+        $user = auth()->user();
+        $ids = $this->rows->map(fn (array $row): int => $row['project']->id)->all();
+
+        if (! $user->ownsWorkspace($this->workspace)) {
+            $canEdit = $user->hasWorkspacePermission($this->workspace, Permission::TasksUpdateAny)
+                || $user->hasWorkspacePermission($this->workspace, Permission::TasksUpdateAssigned);
+
+            $ids = $canEdit ? array_values(array_intersect($ids, $user->projectIdsIn($this->workspace))) : [];
+        }
+
+        return array_fill_keys($ids, true);
+    }
+
+    /**
+     * Statuses of the projects on screen where the user may edit tasks, in
+     * their order, for the quick status menu.
+     *
+     * @return array<int, list<array{id: int, name: string, color: string|null}>>
+     */
+    #[Computed]
+    public function statusesByProject(): array
+    {
+        $ids = array_keys($this->editableProjectIds);
+
+        if ($ids === []) {
+            return [];
+        }
+
+        return ProjectStatus::query()
+            ->whereIn('project_id', $ids)
+            ->orderBy('position')
+            ->orderBy('id')
+            ->get(['id', 'project_id', 'name', 'color', 'position'])
+            ->groupBy('project_id')
+            ->map(fn (SupportCollection $statuses): array => $statuses
+                ->map(fn (ProjectStatus $status): array => ['id' => $status->id, 'name' => $status->name, 'color' => $status->color])
+                ->values()
+                ->all())
+            ->all();
+    }
+
+    /**
      * Projects the user hid, so they can show them again.
      *
      * @return Collection<int, Project>
@@ -361,6 +444,10 @@ class Index extends Component
                 'priority:id,name,color,position',
                 'parent:id,name',
             ])
+            ->withCount([
+                'checklistItems as checklist_total',
+                'checklistItems as checklist_done' => fn (Builder $query) => $query->whereNotNull('completed_at'),
+            ])
             ->orderBy('position')
             ->orderBy('id')
             ->get()
@@ -402,7 +489,7 @@ class Index extends Component
     #[On('tasks-changed')]
     public function refreshTasks(): void
     {
-        unset($this->rows, $this->creatableProjectIds);
+        unset($this->rows, $this->creatableProjectIds, $this->editableProjectIds, $this->statusesByProject);
     }
 
     public function weekday(Carbon $day): string

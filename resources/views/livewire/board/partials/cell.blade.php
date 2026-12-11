@@ -2,12 +2,13 @@
     A day cell: the tasks whose dates cover the day. Clicking the empty area
     (or +) opens the task panel with that day as start and end.
 
-    Expects $project, $date, $tasks, $idle and $canCreate. Alpine scope comes
+    Expects $project, $date, $tasks, $idle, $canCreate and $statuses (the
+    project's statuses for the quick status menu; empty hides it). Alpine scope comes
     from the table, so the cell carries no state of its own.
 --}}
 @php($isToday = $date === today()->toDateString())
 <td @class([
-        'relative border-b border-r p-1 align-top',
+        'relative border-b border-r p-1 align-top group-hover:bg-linear-to-b group-hover:from-hover group-hover:to-hover',
         'border-today-line' => $isToday,
         'border-line' => ! $isToday,
         'bg-today' => $isToday && ! $project->isPaused(),
@@ -29,7 +30,7 @@
         'opacity-50 transition-opacity group-hover:opacity-100 focus-within:opacity-100' => $project->isPaused(),
     ])>
         @foreach ($tasks as $task)
-            @include('livewire.board.partials.task', ['task' => $task, 'date' => $date])
+            @include('livewire.board.partials.task', ['task' => $task, 'date' => $date, 'statuses' => $statuses])
         @endforeach
 
         @if ($canCreate)

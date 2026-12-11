@@ -16,6 +16,7 @@
     <x-ui.page-header :title="$task->name" :breadcrumbs="$breadcrumbs"
                       :description="$task->parent ? 'Subtarea de «'.$task->parent->name.'»' : 'Creada por '.($task->creator?->name ?? '—').', '.$task->created_at->translatedFormat('j M Y')">
         <x-slot:actions>
+            <x-app.copy-id :value="$task->uuid" of="de la tarea" text="Copiar ID" class="text-sm" />
             @if ($task->completed_at)
                 <x-badge text="Cerrada" color="green" light round />
             @endif
@@ -49,6 +50,8 @@
                     </x-ui.form-actions>
                 @endif
             </form>
+
+            <livewire:tasks.checklist :task="$task" wire:key="checklist-{{ $task->id }}" />
 
             @if ($task->parent_id === null)
                 <x-ui.section title="Subtareas" :description="$this->subtasks->isEmpty() ? 'Divide la tarea en pasos. Las subtareas tienen los mismos datos y un solo nivel.' : null">

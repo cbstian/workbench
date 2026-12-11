@@ -21,11 +21,13 @@ use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\ListWikiPagesTool;
 use App\Mcp\Tools\ProjectOverviewTool;
 use App\Mcp\Tools\UpdateProjectTool;
+use App\Mcp\Tools\UpdateTaskChecklistTool;
 use App\Mcp\Tools\UpdateTaskTool;
 use App\Models\Client;
 use App\Models\Page;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskChecklistItem;
 use App\Models\TaskComment;
 use App\Models\TaskRecurrence;
 use App\Models\User;
@@ -714,4 +716,44 @@ it('does not add a member to a project from another workspace', function () {
 
     expect($local->isOnTeamOf($foreign))->toBeFalse()
         ->and($outsider->isOnTeamOf($project))->toBeFalse();
+});
+
+it('reads and edits the checklist of a task', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'project' => $project] = mcpWorkspace();
+    $task = Task::factory()->for($project)->create();
+    $existing = TaskChecklistItem::factory()->for($task)->create(['body' => 'Paso previo']);
+    $removed = TaskChecklistItem::factory()->for($task)->create(['body' => 'Paso sobrante', 'position' => 2048]);
+
+    mcpAs($admin, $workspace)->tool(GetTaskTool::class, ['task' => $task->uuid])
+        ->assertOk()
+        ->assertSee('Paso previo');
+
+    mcpAs($admin, $workspace)->tool(UpdateTaskChecklistTool::class, [
+        'task' => $task->uuid,
+        'add' => ['Redactar borrador', 'Enviar'],
+        'check' => [$existing->id],
+        'remove' => [$removed->id],
+    ])->assertOk()->assertSee('Redactar borrador');
+
+    expect($task->checklistItems()->pluck('body')->all())->toBe(['Paso previo', 'Redactar borrador', 'Enviar'])
+        ->and($existing->fresh()->completed_by_id)->toBe($admin->id);
+
+    mcpAs($admin, $workspace)->tool(UpdateTaskChecklistTool::class, ['task' => $task->uuid, 'uncheck' => [$existing->id]])->assertOk();
+
+    expect($existing->fresh()->completed_at)->toBeNull();
+});
+
+it('refuses checklist items of another task or a task the user cannot edit', function () {
+    ['workspace' => $workspace, 'admin' => $admin, 'member' => $member, 'project' => $project] = mcpWorkspace();
+    $task = Task::factory()->for($project)->create();
+    $foreign = TaskChecklistItem::factory()->for(Task::factory()->for($project))->create();
+
+    mcpAs($admin, $workspace)->tool(UpdateTaskChecklistTool::class, ['task' => $task->uuid, 'check' => [$foreign->id]])
+        ->assertHasErrors();
+
+    mcpAs($member, $workspace)->tool(UpdateTaskChecklistTool::class, ['task' => $task->uuid, 'add' => ['Intruso']])
+        ->assertHasErrors();
+
+    expect($task->checklistItems()->count())->toBe(0)
+        ->and($foreign->fresh()->completed_at)->toBeNull();
 });

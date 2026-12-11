@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Muestra el detalle de una tarea: descripción (Markdown), subtareas y los últimos comentarios internos. Úsala cuando ya tienes el UUID (de list-tasks o project-overview) y necesitas leer la tarea completa antes de editarla, comentarla o resumirla.')]
+#[Description('Muestra el detalle de una tarea: descripción (Markdown), lista de verificación (checklist, con id de cada ítem), subtareas y los últimos comentarios internos. Úsala cuando ya tienes el UUID (de list-tasks o project-overview) y necesitas leer la tarea completa antes de editarla, comentarla o resumirla.')]
 class GetTaskTool extends WorkbenchTool
 {
     private const int COMMENTS = 20;
@@ -38,6 +38,7 @@ class GetTaskTool extends WorkbenchTool
         return Response::json([
             ...$this->taskSummary($task),
             'description' => $task->description,
+            'checklist' => UpdateTaskChecklistTool::checklistOf($task),
             'created_by' => $task->creator?->email,
             'subtasks' => $task->subtasks()->get()->map(fn (Task $subtask): array => $this->taskSummary($subtask))->all(),
             'comments' => $comments->map(fn (TaskComment $comment): array => [

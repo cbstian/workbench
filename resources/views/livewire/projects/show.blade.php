@@ -31,6 +31,8 @@
                 </span>
             @endif
 
+            <x-app.copy-id :value="$project->uuid" of="del proyecto" text="Copiar ID" class="text-sm" />
+
             @can('viewProjectWiki', [\App\Models\Page::class, $project])
                 <x-button icon="book-open" text="Wiki" sm outline :href="route('projects.wiki', $project)" wire:navigate />
             @endcan

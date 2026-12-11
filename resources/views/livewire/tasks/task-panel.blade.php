@@ -16,8 +16,9 @@
                     @if ($task->completed_at)
                         <x-badge text="Cerrada" color="green" light round />
                     @endif
+                    <x-app.copy-id :value="$task->uuid" of="de la tarea" text="Copiar ID" class="ml-auto" />
                     <a href="{{ route('tasks.show', $task) }}" wire:navigate
-                       class="ml-auto inline-flex items-center gap-1 text-ink-muted hover:text-ink hover:underline">
+                       class="inline-flex items-center gap-1 text-ink-muted hover:text-ink hover:underline">
                         Abrir página completa
                         <x-icon icon="arrow-top-right-on-square" class="size-4" />
                     </a>
@@ -50,6 +51,10 @@
             </form>
 
             @if ($task)
+                <div class="mt-8">
+                    <livewire:tasks.checklist :task="$task" wire:key="panel-checklist-{{ $task->id }}-{{ $formVersion }}" />
+                </div>
+
                 <div class="mt-8">
                     <livewire:tasks.attachments :task="$task" wire:key="panel-attachments-{{ $task->id }}-{{ $formVersion }}" />
                 </div>

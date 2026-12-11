@@ -2,11 +2,13 @@
 
 use App\Enums\ProjectPriorityLevel;
 use App\Enums\StatusCategory;
+use App\Enums\TaskActivityEvent;
 use App\Enums\WorkspaceRole;
 use App\Livewire\Board\Index;
 use App\Models\Client;
 use App\Models\Project;
 use App\Models\Task;
+use App\Models\TaskChecklistItem;
 use App\Models\User;
 use Carbon\Carbon;
 use Livewire\Livewire;
@@ -320,4 +322,66 @@ it('filters the board by organization and tolerates a cleared filter', function 
         ->set('clientIds', null)
         ->assertHasNoErrors()
         ->assertSeeText('Proyecto suelto');
+});
+
+it('changes the status of a task from the board and records it', function () {
+    Carbon::setTestNow('2026-11-25 10:00');
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $task = boardTask($project, ['name' => 'Cambio rápido', 'starts_on' => '2026-11-25', 'ends_on' => '2026-11-25']);
+    $done = $project->statuses()->where('category', StatusCategory::Completed)->sole();
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSee('data-status-menu="'.$task->uuid.'"', false)
+        ->call('setTaskStatus', $task->uuid, $done->id)
+        ->assertDispatched('tasks-changed')
+        ->assertSee('data-task="Cambio rápido" data-status="'.$done->name.'"', false);
+
+    $task->refresh();
+
+    expect($task->status_id)->toBe($done->id)
+        ->and($task->completed_at)->not->toBeNull()
+        ->and($task->activities()->where('event', TaskActivityEvent::StatusChanged)->exists())->toBeTrue();
+});
+
+it('rejects a status of another project from the board', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $other = Project::factory()->for($workspace)->create();
+    $task = boardTask($project);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->call('setTaskStatus', $task->uuid, $other->statuses()->value('id'))
+        ->assertNotFound();
+});
+
+it('does not let a member change the status of a task they are not assigned to', function () {
+    Carbon::setTestNow('2026-11-25 10:00');
+    [, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create();
+    $project = Project::factory()->for($workspace)->create();
+    $project->members()->attach($member);
+    $task = boardTask($project, ['starts_on' => '2026-11-25']);
+    $before = $task->status_id;
+
+    Livewire::actingAs($member)
+        ->test(Index::class)
+        ->call('setTaskStatus', $task->uuid, $project->statuses()->where('category', StatusCategory::Completed)->value('id'));
+
+    expect($task->fresh()->status_id)->toBe($before);
+});
+
+it('shows the checklist progress of a task', function () {
+    Carbon::setTestNow('2026-11-25 10:00');
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $task = boardTask($project, ['starts_on' => '2026-11-25']);
+    TaskChecklistItem::factory()->for($task)->done()->create();
+    TaskChecklistItem::factory()->for($task)->count(2)->create();
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSee('data-checklist="1/3"', false);
 });

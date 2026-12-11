@@ -17,6 +17,7 @@ use App\Mcp\Tools\ListTasksTool;
 use App\Mcp\Tools\ListWikiPagesTool;
 use App\Mcp\Tools\ProjectOverviewTool;
 use App\Mcp\Tools\UpdateProjectTool;
+use App\Mcp\Tools\UpdateTaskChecklistTool;
 use App\Mcp\Tools\UpdateTaskTool;
 use App\Mcp\Tools\UpdateWikiPageTool;
 use Laravel\Mcp\Server;
@@ -29,13 +30,13 @@ use Laravel\Mcp\Server\Attributes\Version;
  * Projects, their workflow and their tasks, plus wiki pages.
  */
 #[Name('Workbench')]
-#[Version('1.4.0')]
+#[Version('1.5.0')]
 #[Instructions(<<<'MD'
     Servidor MCP de Workbench. Esta conexión trabaja sobre un único espacio de trabajo, elegido al autorizarla; para otro espacio se crea otra conexión. Ninguna herramienta recibe el espacio: ya está fijado.
 
     - Empieza con list-projects: entrega una línea por proyecto con su UUID, estado general (state: active, paused, overdue, completed o empty) y avance de tareas; al Super admin también las organizaciones del espacio. Con detail: full agrega estados de tarea, prioridades de tarea, etiquetas e integrantes de cada proyecto.
     - Para trabajar sobre un proyecto usa project-overview: en una llamada trae su flujo (nombres válidos de estados, prioridades, etiquetas y equipo), las tareas abiertas por estado, las vencidas, por vencer y en curso, y los últimos comentarios. Prefiérelo a encadenar list-tasks y get-task.
-    - Las listas de tareas vienen en una línea por tarea; get-task da la descripción, subtareas y comentarios de una.
+    - Las listas de tareas vienen en una línea por tarea; get-task da la descripción, lista de verificación (checklist), subtareas y comentarios de una. update-task-checklist agrega, marca, desmarca o quita ítems de la checklist.
     - Proyectos, tareas y páginas se identifican por UUID. Estados, prioridades de tarea y etiquetas se indican por nombre; la prioridad del proyecto por none, low, medium, high o urgent (o su nombre en español); responsables e integrantes por email; organizaciones (clients) por nombre. En la interfaz los clients se llaman «organizaciones»: agrupan proyectos y usuarios cliente.
     - Solo el Super admin crea proyectos (create-project) y agrega integrantes al equipo (add-project-member). Un admin del equipo edita los datos del proyecto (update-project) y crea etiquetas (create-label) y estados (create-project-status).
     - Puedes gestionar tareas y subtareas (un nivel), comentarlas y enviarlas a la papelera, y leer, crear o editar páginas de wiki (update-wiki-page). Las tareas solo se asignan a integrantes del equipo. Las tareas recurrentes traen recurrence (regla, pausa y próxima fecha); la repetición se configura en Workbench, no por MCP.
@@ -57,6 +58,7 @@ class WorkbenchServer extends Server
         GetTaskTool::class,
         CreateTaskTool::class,
         UpdateTaskTool::class,
+        UpdateTaskChecklistTool::class,
         DeleteTaskTool::class,
         CommentOnTaskTool::class,
         ListWikiPagesTool::class,

@@ -46,7 +46,7 @@
                  init() { document.documentElement.style.overflow = 'hidden' },
                  destroy() { document.documentElement.style.overflow = '' },
              }"
-             x-on:keydown.escape.window="if (! $event.target.closest('input, textarea, select, [data-floating]') && ! document.querySelector('[data-task-panel][data-open=yes]')) { $wire.set('focus', false) }"
+             x-on:keydown.escape.window="if (! $event.defaultPrevented && ! $event.target.closest('input, textarea, select, [data-floating]') && ! document.querySelector('[data-task-panel][data-open=yes]')) { $wire.set('focus', false) }"
              role="dialog" aria-modal="true" aria-label="Pizarra sin distracciones"
          @endif
          @class(['fixed inset-0 z-50 flex flex-col bg-canvas' => $focus])>
@@ -107,7 +107,7 @@
                            data-project="{{ $project->name }}" data-project-overdue="{{ $project->isOverdue() ? '1' : '0' }}" data-open-overdue="{{ $row['openOverdue'] }}" data-paused="{{ $project->isPaused() ? '1' : '0' }}"
                            class="group">
                         <tr>
-                            <th class="sticky left-0 z-10 w-56 border-b border-r border-line bg-canvas py-1.5 pr-2 pl-3.5 text-left align-top font-normal">
+                            <th class="sticky left-0 z-10 w-56 border-b border-r border-line bg-canvas py-1.5 pr-2 pl-3.5 text-left align-top font-normal group-hover:bg-linear-to-b group-hover:from-hover group-hover:to-hover">
                                 @if ($this->canReorder)
                                     {{-- Drag handle in the left gutter: shown on hover, takes no room from the name. --}}
                                     <button type="button" wire:sort:handle
@@ -191,6 +191,7 @@
                                 </div>
                             </th>
                             @php($canCreate = isset($this->creatableProjectIds[$project->id]))
+                            @php($statuses = $this->statusesByProject[$project->id] ?? [])
                             @foreach ($row['cells'] as $date => $cell)
                                 @include('livewire.board.partials.cell', [
                                     'project' => $project,
@@ -198,6 +199,7 @@
                                     'tasks' => $cell['tasks'],
                                     'idle' => $cell['idle'],
                                     'canCreate' => $canCreate,
+                                    'statuses' => $statuses,
                                 ])
                             @endforeach
                         </tr>
@@ -224,6 +226,8 @@
         </div>
     @endif
     </div>
+
+    @include('livewire.board.partials.status-menu')
 
     <livewire:tasks.task-panel wire:key="board-task-panel" />
     <livewire:tasks.recurrence-panel wire:key="board-recurrence-panel" />

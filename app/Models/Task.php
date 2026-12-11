@@ -208,6 +208,14 @@ class Task extends Model implements Commentable
     }
 
     /**
+     * @return HasMany<TaskChecklistItem, $this>
+     */
+    public function checklistItems(): HasMany
+    {
+        return $this->hasMany(TaskChecklistItem::class)->orderBy('position')->orderBy('id');
+    }
+
+    /**
      * @return HasMany<TaskActivity, $this>
      */
     public function activities(): HasMany

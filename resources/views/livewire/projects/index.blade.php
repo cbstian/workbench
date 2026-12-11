@@ -100,6 +100,8 @@
                 <x-dropdown icon="ellipsis-horizontal" static>
                     <x-dropdown.items icon="eye" text="Vista rápida" wire:click="preview('{{ $row->uuid }}')" />
                     <x-dropdown.items icon="arrow-top-right-on-square" text="Abrir" :href="route('projects.show', $row)" navigate />
+                    <x-dropdown.items icon="clipboard-document" text="Copiar ID"
+                                      x-on:click="$tsui.copy(@js($row->uuid)).then((ok) => ok && $tsui.interaction('toast').success('ID copiado', 'El ID del proyecto está en el portapapeles.').send())" />
                     @can('configure', $row)
                         <x-dropdown.items icon="cog-6-tooth" text="Configurar" :href="route('projects.settings', $row)" navigate />
                     @endcan
