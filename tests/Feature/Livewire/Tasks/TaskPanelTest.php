@@ -145,3 +145,22 @@ it('opens a task read-only for a teammate who may not edit it', function () {
 
     expect($task->fresh()->name)->toBe('Ajena');
 });
+
+it('saves the checklist written while creating a task', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+
+    Livewire::actingAs($owner)
+        ->test(TaskPanel::class)
+        ->dispatch('task-panel-create', project: $project->uuid)
+        ->assertSeeText('Lista de verificación')
+        ->set('form.name', 'Preparar escritura')
+        ->set('pendingChecklist', ['Pedir antecedentes', '  ', 'Revisar borrador'])
+        ->call('save')
+        ->assertHasNoErrors()
+        ->assertSet('pendingChecklist', []);
+
+    $task = $project->tasks()->where('name', 'Preparar escritura')->sole();
+
+    expect($task->checklistItems()->pluck('body')->all())->toBe(['Pedir antecedentes', 'Revisar borrador']);
+});

@@ -37,6 +37,7 @@
                     'readonly' => $readonly,
                     'editorKey' => 'panel-'.$formVersion,
                     'checklistTask' => $task,
+                    'pendingChecklist' => ! $task,
                 ])
 
                 @include('livewire.tasks.partials.recurrence-notice', ['taskSeries' => $this->taskRecurrence])

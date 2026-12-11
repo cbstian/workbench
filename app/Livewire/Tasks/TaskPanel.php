@@ -3,6 +3,7 @@
 namespace App\Livewire\Tasks;
 
 use App\Actions\Tasks\DeleteTask;
+use App\Actions\Tasks\ManageTaskChecklist;
 use App\Actions\Tasks\MoveTaskToCategory;
 use App\Actions\Tasks\StoreTaskAttachment;
 use App\Enums\StatusCategory;
@@ -71,6 +72,13 @@ class TaskPanel extends Component
      * @var list<TemporaryUploadedFile>
      */
     public array $pendingUploads = [];
+
+    /**
+     * Checklist items written while creating a task, stored once it exists.
+     *
+     * @var list<string>
+     */
+    public array $pendingChecklist = [];
 
     /**
      * New task in a project, optionally in a status (kanban column) and on a
@@ -200,9 +208,14 @@ class TaskPanel extends Component
         $this->authorize('create', [Task::class, $project]);
 
         $this->validate(
-            ['pendingUploads' => ['array', 'max:10'], 'pendingUploads.*' => ['file', 'max:'.Attachments::MAX_KILOBYTES]],
+            [
+                'pendingUploads' => ['array', 'max:10'],
+                'pendingUploads.*' => ['file', 'max:'.Attachments::MAX_KILOBYTES],
+                'pendingChecklist' => ['array', 'max:'.Checklist::MAX_ITEMS],
+                'pendingChecklist.*' => ['string', 'max:255'],
+            ],
             ['pendingUploads.*.max' => 'Cada archivo puede pesar hasta 10 MB.'],
-            ['pendingUploads' => 'adjuntos', 'pendingUploads.*' => 'adjunto'],
+            ['pendingUploads' => 'adjuntos', 'pendingUploads.*' => 'adjunto', 'pendingChecklist' => 'lista de verificación', 'pendingChecklist.*' => 'ítem'],
         );
 
         $repeat = $this->recurrence->repeats && $this->canRepeat;
@@ -214,6 +227,7 @@ class TaskPanel extends Component
         $summary = $repeat ? $this->recurrencePreview['summary'] : null;
         $task = $this->form->store(auth()->user());
         $attached = $this->storePendingUploads($task);
+        $this->storePendingChecklist($task);
 
         if ($repeat) {
             $this->startRecurrenceFrom($task);
@@ -321,6 +335,7 @@ class TaskPanel extends Component
         $this->projectId = $project->id;
         $this->taskId = $task?->id;
         $this->pendingUploads = [];
+        $this->pendingChecklist = [];
         $this->formVersion++;
         unset($this->project, $this->task, $this->canEdit, $this->canRepeat, $this->taskRecurrence, $this->recurrencePreview);
         unset($this->statusOptions, $this->priorityOptions, $this->assigneeOptions, $this->labelOptions);
@@ -353,6 +368,19 @@ class TaskPanel extends Component
         }
 
         return count($uploads);
+    }
+
+    /**
+     * Store the checklist items written while creating the task.
+     */
+    private function storePendingChecklist(Task $task): void
+    {
+        $items = array_filter(array_map(fn (mixed $body): string => trim((string) $body), $this->pendingChecklist), fn (string $body): bool => $body !== '');
+        $this->pendingChecklist = [];
+
+        foreach ($items as $body) {
+            app(ManageTaskChecklist::class)->add($task, $body);
+        }
     }
 
     private function day(string $date): ?string

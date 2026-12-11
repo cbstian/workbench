@@ -4,12 +4,15 @@
     optional $editorKey that changes whenever the form loads another task: the
     editor ignores server re-renders, so a new key replaces it. $dates = false
     hides the start and end dates (template of a recurring series). An
-    optional $checklistTask shows that task's checklist under the description.
+    optional $checklistTask shows that task's checklist under the description;
+    $pendingChecklist = true instead lists items for a task not yet created
+    (the component's `pendingChecklist` property, saved with the task).
 --}}
 @php($readonly = $readonly ?? false)
 @php($dates = $dates ?? true)
 @php($editorKey = $editorKey ?? 'default')
 @php($checklistTask = $checklistTask ?? null)
+@php($pendingChecklist = $pendingChecklist ?? false)
 
 <div class="space-y-5">
     <x-input label="Nombre *" wire:model="form.name" maxlength="255" :readonly="$readonly" />
@@ -19,6 +22,8 @@
 
     @if ($checklistTask)
         <livewire:tasks.checklist :task="$checklistTask" wire:key="checklist-{{ $checklistTask->id }}-{{ $editorKey }}" />
+    @elseif ($pendingChecklist)
+        @include('livewire.tasks.partials.pending-checklist', ['editorKey' => $editorKey])
     @endif
 
     <x-ui.form-grid cols="2">
