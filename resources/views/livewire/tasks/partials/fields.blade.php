@@ -3,17 +3,23 @@
     App\Livewire\Concerns\WithTaskOptions, an optional $readonly flag and an
     optional $editorKey that changes whenever the form loads another task: the
     editor ignores server re-renders, so a new key replaces it. $dates = false
-    hides the start and end dates (template of a recurring series).
+    hides the start and end dates (template of a recurring series). An
+    optional $checklistTask shows that task's checklist under the description.
 --}}
 @php($readonly = $readonly ?? false)
 @php($dates = $dates ?? true)
 @php($editorKey = $editorKey ?? 'default')
+@php($checklistTask = $checklistTask ?? null)
 
 <div class="space-y-5">
     <x-input label="Nombre *" wire:model="form.name" maxlength="255" :readonly="$readonly" />
     <x-editor label="Descripción" wire:model="form.description" markdown min-height="8rem" max-height="50vh"
               wire:key="task-description-{{ $editorKey }}-{{ $readonly ? 'ro' : 'rw' }}" :readonly="$readonly"
               :toolbar="['style', 'bold', 'italic', 'strikethrough', 'unordered-list', 'ordered-list', 'blockquote', 'code', 'code-block', 'link', 'hr', 'undo', 'redo', 'fullscreen']" />
+
+    @if ($checklistTask)
+        <livewire:tasks.checklist :task="$checklistTask" wire:key="checklist-{{ $checklistTask->id }}-{{ $editorKey }}" />
+    @endif
 
     <x-ui.form-grid cols="2">
         <x-select.styled label="Estado *" wire:model="form.status_id" :options="$this->statusOptions" required :disabled="$readonly" />

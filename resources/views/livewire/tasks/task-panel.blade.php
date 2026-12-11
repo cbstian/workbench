@@ -36,6 +36,7 @@
                 @include('livewire.tasks.partials.fields', [
                     'readonly' => $readonly,
                     'editorKey' => 'panel-'.$formVersion,
+                    'checklistTask' => $task,
                 ])
 
                 @include('livewire.tasks.partials.recurrence-notice', ['taskSeries' => $this->taskRecurrence])
@@ -51,10 +52,6 @@
             </form>
 
             @if ($task)
-                <div class="mt-8">
-                    <livewire:tasks.checklist :task="$task" wire:key="panel-checklist-{{ $task->id }}-{{ $formVersion }}" />
-                </div>
-
                 <div class="mt-8">
                     <livewire:tasks.attachments :task="$task" wire:key="panel-attachments-{{ $task->id }}-{{ $formVersion }}" />
                 </div>

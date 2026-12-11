@@ -7,18 +7,20 @@
     Clicking the task opens the task panel. The small status dot on the right
     (on hover or focus) opens the board's quick status menu
     (board/partials/status-menu) to change the status in place or copy the
-    task id; it only shows when $statuses (the project's statuses as
-    id/name/color) is not empty.
+    task id; the checklist icon beside it opens the quick checklist menu
+    (board/partials/checklist-menu) to tick and add items. Both only show when
+    $statuses (the project's statuses as id/name/color) is not empty, that
+    is, where the user may edit tasks.
 
-    Expects $task (with status, priority and parent loaded, and the
-    checklist_total / checklist_done counts), $date (Y-m-d) and $statuses.
+    Expects $task (with status, priority, parent and checklistItems loaded),
+    $date (Y-m-d) and $statuses.
 --}}
 @php($from = ($task->starts_on ?? $task->ends_on)->toDateString())
 @php($to = ($task->ends_on ?? $task->starts_on)->toDateString())
 @php($closed = $task->completed_at !== null)
 @php($overdue = ! $closed && $to < today()->toDateString())
-@php($checklistTotal = (int) ($task->checklist_total ?? 0))
-@php($checklistDone = (int) ($task->checklist_done ?? 0))
+@php($checklistTotal = $task->checklistItems->count())
+@php($checklistDone = $task->checklistItems->filter->isDone()->count())
 <div wire:key="task-{{ $task->id }}-{{ $date }}"
      @class([
          'group/task relative flex w-full items-stretch rounded border border-l-[3px] bg-surface leading-snug hover:bg-hover',
@@ -60,12 +62,21 @@
     </button>
 
     @if ($statuses !== [])
-        <button type="button"
-                x-on:click.stop="$dispatch('board-status-menu', { trigger: $el, task: @js($task->uuid), name: @js($task->name), current: {{ $task->status_id }}, statuses: @js($statuses) })"
-                class="flex w-4 shrink-0 items-start justify-center pt-[5px] opacity-0 transition-opacity group-hover/task:opacity-100 focus-visible:opacity-100"
-                title="Cambiar estado" aria-label="Cambiar estado de «{{ $task->name }}»" aria-haspopup="menu" data-status-menu="{{ $task->uuid }}">
-            <span class="size-2 rounded-full border border-line-strong bg-ink-subtle"
-                  @if ($task->status?->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
-        </button>
+        {{-- Floats over the top-right corner on hover or focus, so it takes no width from the name. --}}
+        <div class="absolute top-0 right-0 z-[1] flex items-center gap-0.5 rounded-bl rounded-tr border-b border-l border-line bg-surface px-0.5 py-0.5 opacity-0 shadow-sm transition-opacity group-hover/task:opacity-100 focus-within:opacity-100">
+            <button type="button"
+                    x-on:click.stop="$dispatch('board-checklist-menu', { trigger: $el, task: @js($task->uuid), name: @js($task->name), items: @js(\App\Livewire\Board\Index::checklistPayload($task->checklistItems)) })"
+                    class="flex size-4 items-center justify-center rounded text-ink-subtle hover:bg-hover hover:text-ink"
+                    title="Lista de verificación" aria-label="Lista de verificación de «{{ $task->name }}»" aria-haspopup="dialog" data-checklist-menu="{{ $task->uuid }}">
+                <x-icon icon="list-bullet" class="size-3.5" />
+            </button>
+            <button type="button"
+                    x-on:click.stop="$dispatch('board-status-menu', { trigger: $el, task: @js($task->uuid), name: @js($task->name), current: {{ $task->status_id }}, statuses: @js($statuses) })"
+                    class="flex size-4 items-center justify-center rounded hover:bg-hover"
+                    title="Cambiar estado" aria-label="Cambiar estado de «{{ $task->name }}»" aria-haspopup="menu" data-status-menu="{{ $task->uuid }}">
+                <span class="size-2 rounded-full border border-line-strong bg-ink-subtle"
+                      @if ($task->status?->color) style="background-color: {{ $task->status->color }}" @endif aria-hidden="true"></span>
+            </button>
+        </div>
     @endif
 </div>

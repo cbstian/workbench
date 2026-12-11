@@ -4,15 +4,18 @@ namespace App\Livewire\Board;
 
 use App\Actions\Board\ReorderBoardProject;
 use App\Actions\Projects\SetProjectPause;
+use App\Actions\Tasks\ManageTaskChecklist;
 use App\Actions\Tasks\MoveTask;
 use App\Enums\Permission;
 use App\Enums\ProjectPriorityLevel;
 use App\Livewire\Concerns\WithCurrentWorkspace;
+use App\Livewire\Tasks\Checklist;
 use App\Models\BoardProjectHide;
 use App\Models\Client;
 use App\Models\Project;
 use App\Models\ProjectStatus;
 use App\Models\Task;
+use App\Models\TaskChecklistItem;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
@@ -201,14 +204,9 @@ class Index extends Component
      */
     public function setTaskStatus(string $taskUuid, int|string $statusId): void
     {
-        $task = Task::query()
-            ->whereIn('project_id', Project::query()->visibleTo(auth()->user(), $this->workspace)->select('id'))
-            ->where('uuid', $taskUuid)
-            ->firstOrFail();
+        $task = $this->editableTask($taskUuid);
 
-        if (auth()->user()->cannot('update', $task)) {
-            $this->toast()->warning('No puedes cambiar esta tarea', 'Solo la editan los admins del proyecto y quienes la tienen asignada.')->send();
-
+        if ($task === null) {
             return;
         }
 
@@ -223,6 +221,47 @@ class Index extends Component
 
         unset($this->rows);
         $this->dispatch('tasks-changed');
+    }
+
+    /**
+     * Tick or untick a checklist item from the board's quick checklist menu.
+     * Returns the task's checklist so the open menu shows the saved state.
+     *
+     * @return list<array{id: int, body: string, done: bool}>
+     */
+    public function toggleChecklistItem(string $taskUuid, int|string $itemId): array
+    {
+        $task = $this->editableTask($taskUuid);
+
+        if ($task !== null) {
+            $item = $task->checklistItems()->findOrFail((int) $itemId);
+            app(ManageTaskChecklist::class)->setDone($item, auth()->user(), ! $item->isDone());
+            unset($this->rows);
+        }
+
+        return $this->checklistOf($taskUuid);
+    }
+
+    /**
+     * Add an item from the board's quick checklist menu. Returns the checklist.
+     *
+     * @return list<array{id: int, body: string, done: bool}>
+     */
+    public function addChecklistItem(string $taskUuid, string $body): array
+    {
+        $body = trim($body);
+        $task = $this->editableTask($taskUuid);
+
+        if ($task !== null && $body !== '' && mb_strlen($body) <= 255) {
+            if ($task->checklistItems()->count() >= Checklist::MAX_ITEMS) {
+                $this->toast()->warning('La lista admite hasta '.Checklist::MAX_ITEMS.' ítems.')->send();
+            } else {
+                app(ManageTaskChecklist::class)->add($task, $body);
+                unset($this->rows);
+            }
+        }
+
+        return $this->checklistOf($taskUuid);
     }
 
     public function hideProject(string $projectUuid): void
@@ -444,10 +483,7 @@ class Index extends Component
                 'priority:id,name,color,position',
                 'parent:id,name',
             ])
-            ->withCount([
-                'checklistItems as checklist_total',
-                'checklistItems as checklist_done' => fn (Builder $query) => $query->whereNotNull('completed_at'),
-            ])
+            ->with(['checklistItems:id,task_id,body,position,completed_at'])
             ->orderBy('position')
             ->orderBy('id')
             ->get()
@@ -533,6 +569,56 @@ class Index extends Component
     private function selectedClientIds(): array
     {
         return array_values(array_unique(array_map('intval', array_filter($this->clientIds ?? [], 'is_numeric'))));
+    }
+
+    /**
+     * A task of a project the user sees, when they may edit it; otherwise
+     * null after a warning toast.
+     */
+    private function editableTask(string $uuid): ?Task
+    {
+        $task = $this->visibleTask($uuid);
+
+        if (auth()->user()->cannot('update', $task)) {
+            $this->toast()->warning('No puedes cambiar esta tarea', 'Solo la editan los admins del proyecto y quienes la tienen asignada.')->send();
+
+            return null;
+        }
+
+        return $task;
+    }
+
+    private function visibleTask(string $uuid): Task
+    {
+        return Task::query()
+            ->whereIn('project_id', Project::query()->visibleTo(auth()->user(), $this->workspace)->select('id'))
+            ->where('uuid', $uuid)
+            ->firstOrFail();
+    }
+
+    /**
+     * @return list<array{id: int, body: string, done: bool}>
+     */
+    private function checklistOf(string $taskUuid): array
+    {
+        return self::checklistPayload($this->visibleTask($taskUuid)->checklistItems()->get());
+    }
+
+    /**
+     * Checklist items as the quick checklist menu reads them.
+     *
+     * @param  iterable<TaskChecklistItem>  $items
+     * @return list<array{id: int, body: string, done: bool}>
+     */
+    public static function checklistPayload(iterable $items): array
+    {
+        $payload = [];
+
+        foreach ($items as $item) {
+            $payload[] = ['id' => $item->id, 'body' => $item->body, 'done' => $item->isDone()];
+        }
+
+        return $payload;
     }
 
     private function project(string $uuid): Project

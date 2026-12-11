@@ -228,6 +228,7 @@
     </div>
 
     @include('livewire.board.partials.status-menu')
+    @include('livewire.board.partials.checklist-menu')
 
     <livewire:tasks.task-panel wire:key="board-task-panel" />
     <livewire:tasks.recurrence-panel wire:key="board-recurrence-panel" />

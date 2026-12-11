@@ -385,3 +385,44 @@ it('shows the checklist progress of a task', function () {
         ->test(Index::class)
         ->assertSee('data-checklist="1/3"', false);
 });
+
+it('ticks and adds checklist items from the board', function () {
+    Carbon::setTestNow('2026-11-25 10:00');
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $task = boardTask($project, ['starts_on' => '2026-11-25']);
+    $item = TaskChecklistItem::factory()->for($task)->create(['body' => 'Primero']);
+
+    $board = Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSee('data-checklist-menu="'.$task->uuid.'"', false);
+
+    expect($board->instance()->toggleChecklistItem($task->uuid, $item->id))
+        ->toBe([['id' => $item->id, 'body' => 'Primero', 'done' => true]]);
+
+    $list = $board->instance()->addChecklistItem($task->uuid, '  Segundo ');
+
+    expect(array_column($list, 'body'))->toBe(['Primero', 'Segundo'])
+        ->and($item->fresh()->completed_by_id)->toBe($owner->id);
+
+    $board->call('toggleChecklistItem', $task->uuid, $item->id)
+        ->assertSee('data-checklist="0/2"', false);
+});
+
+it('does not let a member tick the checklist of a task they are not assigned to', function () {
+    Carbon::setTestNow('2026-11-25 10:00');
+    [, $workspace] = superAdminWithWorkspace();
+    $member = User::factory()->memberOf($workspace)->create();
+    $project = Project::factory()->for($workspace)->create();
+    $project->members()->attach($member);
+    $task = boardTask($project, ['starts_on' => '2026-11-25']);
+    $item = TaskChecklistItem::factory()->for($task)->create();
+
+    Livewire::actingAs($member)
+        ->test(Index::class)
+        ->call('toggleChecklistItem', $task->uuid, $item->id)
+        ->call('addChecklistItem', $task->uuid, 'Intruso');
+
+    expect($item->fresh()->completed_at)->toBeNull()
+        ->and($task->checklistItems()->count())->toBe(1);
+});

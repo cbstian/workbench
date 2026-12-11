@@ -36,7 +36,7 @@
                     </div>
                 @endunless
 
-                @include('livewire.tasks.partials.fields', ['readonly' => ! $this->canEdit])
+                @include('livewire.tasks.partials.fields', ['readonly' => ! $this->canEdit, 'checklistTask' => $task])
 
                 @include('livewire.tasks.partials.recurrence-notice', ['taskSeries' => $this->taskRecurrence])
 
@@ -50,8 +50,6 @@
                     </x-ui.form-actions>
                 @endif
             </form>
-
-            <livewire:tasks.checklist :task="$task" wire:key="checklist-{{ $task->id }}" />
 
             @if ($task->parent_id === null)
                 <x-ui.section title="Subtareas" :description="$this->subtasks->isEmpty() ? 'Divide la tarea en pasos. Las subtareas tienen los mismos datos y un solo nivel.' : null">

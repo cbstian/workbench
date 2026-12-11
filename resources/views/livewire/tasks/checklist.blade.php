@@ -55,12 +55,14 @@
             @endif
 
             @if ($this->canEdit)
-                <form wire:submit="add" class="flex items-start gap-2">
+                {{-- No <form>: the checklist sits inside the task form, under the description. --}}
+                <div class="flex items-start gap-2">
                     <div class="min-w-0 flex-1">
-                        <x-input wire:model="newItem" placeholder="Agregar ítem…" maxlength="255" />
+                        <x-input wire:model="newItem" placeholder="Agregar ítem…" maxlength="255"
+                                 x-on:keydown.enter.prevent="$wire.add()" />
                     </div>
-                    <x-button type="submit" icon="plus" text="Agregar" sm flat loading="add" />
-                </form>
+                    <x-button type="button" icon="plus" text="Agregar" sm flat wire:click="add" loading="add" />
+                </div>
             @endif
         </div>
     </x-ui.section>
