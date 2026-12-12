@@ -120,6 +120,20 @@ it('paints tasks with their status and priority colors', function () {
         ->assertSee('data-status="'.$status->name.'"', false);
 });
 
+it('keeps the status color on the left edge only for closed tasks', function () {
+    $this->travelTo(Carbon::parse('2026-11-24 12:00:00'));
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $project = Project::factory()->for($workspace)->create();
+    $status = $project->statuses()->where('category', StatusCategory::Completed)->first();
+
+    boardTask($project, ['name' => 'Cerrada', 'starts_on' => '2026-11-24', 'ends_on' => '2026-11-24'], StatusCategory::Completed);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSee('border-left-color: '.$status->color, false)
+        ->assertDontSee('style="border-color: '.$status->color, false);
+});
+
 it('offers the new task button on the projects of the user team', function () {
     [, $workspace] = superAdminWithWorkspace();
     $member = User::factory()->memberOf($workspace)->create();
