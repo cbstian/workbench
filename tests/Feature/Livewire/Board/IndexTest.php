@@ -115,7 +115,7 @@ it('paints tasks with their status and priority colors', function () {
 
     Livewire::actingAs($owner)
         ->test(Index::class)
-        ->assertSee('border-left-color: '.$status->color, false)
+        ->assertSee('border-color: '.$status->color, false)
         ->assertSee('background-color: '.$priority->color, false)
         ->assertSee('data-status="'.$status->name.'"', false);
 });
