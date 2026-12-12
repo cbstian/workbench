@@ -75,6 +75,8 @@
                         <x-dropdown.items icon="arrow-top-right-on-square" text="Abrir" :href="route('clients.show', $client)" navigate />
                         <x-dropdown.items icon="book-open" text="Wiki" :href="route('clients.wiki', $client)" navigate />
                         <x-dropdown.items icon="folder" text="Ver proyectos" :href="route('projects.index', ['organizacion' => $client->uuid])" navigate />
+                        <x-dropdown.items icon="clipboard-document" text="Copiar ID"
+                                          x-on:click="$tsui.copy(@js($client->uuid)).then((ok) => ok && $tsui.interaction('toast').success('ID copiado', 'El ID de la organización está en el portapapeles.').send())" />
                         <x-dropdown.items icon="pencil-square" text="Editar" wire:click="edit('{{ $client->uuid }}')" />
                         @foreach ($client->users as $clientUser)
                             @can('impersonate', $clientUser)

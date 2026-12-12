@@ -1,11 +1,11 @@
 {{--
     Small button that copies a record's public id (its UUID) to the clipboard,
     so it can be handed to an agent that uses the MCP server, which looks
-    projects and tasks up by UUID.
+    organizations, projects and tasks up by UUID.
 
     Props:
     - value: the UUID to copy.
-    - of: what it identifies, with its preposition, for the tooltip and toast («de la tarea», «del proyecto»).
+    - of: what it identifies, with its preposition, for the tooltip and toast («de la tarea», «del proyecto», «de la organización»).
     - text: optional visible text; without it only the icon shows.
 --}}
 @props(['value', 'of' => 'del registro', 'text' => null])

@@ -10,6 +10,7 @@
             <div class="flex items-start gap-3">
                 <x-app.client-logo :client="$client" size="lg" />
                 <p class="min-w-0 flex-1 text-sm whitespace-pre-line text-ink-muted">{{ $client->description ?? 'Sin descripción' }}</p>
+                <x-app.copy-id :value="$client->uuid" of="de la organización" text="Copiar ID" class="shrink-0 text-sm" />
             </div>
 
             @include('livewire.clients.partials.summary', ['client' => $client, 'pages' => $this->previewPages])
