@@ -35,12 +35,13 @@ use Spatie\Permission\Traits\HasRoles;
  * @property string $email
  * @property Carbon|null $email_verified_at
  * @property ColorPalette|null $palette
+ * @property bool $board_weekend
  * @property Carbon|null $deactivated_at
  * @property int|null $deactivated_by_id
  * @property Carbon|null $deleted_at
  * @property int|null $deleted_by_id
  */
-#[Fillable(['name', 'email', 'password', 'palette', 'deactivated_at'])]
+#[Fillable(['name', 'email', 'password', 'palette', 'board_weekend', 'deactivated_at'])]
 #[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable implements OAuthenticatable
 {
@@ -59,6 +60,7 @@ class User extends Authenticatable implements OAuthenticatable
             'deactivated_at' => 'datetime',
             'password' => 'hashed',
             'palette' => ColorPalette::class,
+            'board_weekend' => 'boolean',
         ];
     }
 

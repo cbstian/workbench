@@ -35,7 +35,7 @@ use TallStackUi\Traits\Interactions;
  * day; undated tasks stay off the board. Tasks are created and edited in
  * App\Livewire\Tasks\TaskPanel, so opening one does not re-render the grid.
  * Priority, pause and row order are shared; hiding a row is personal. Week
- * and filters live in the URL.
+ * and filters live in the URL; the weekend toggle is saved on the user.
  *
  * Logic lives here; markup lives in resources/views/livewire/board/index.blade.php.
  */
@@ -50,7 +50,10 @@ class Index extends Component
     #[Url(as: 'semana')]
     public string $week = '';
 
-    #[Url(as: 'fin_de_semana', except: false)]
+    /**
+     * Show Saturday and Sunday: a personal preference saved on the user
+     * (users.board_weekend), so it survives reloads and new visits.
+     */
     public bool $weekend = false;
 
     #[Url(as: 'sin_pausados', except: false)]
@@ -110,6 +113,15 @@ class Index extends Component
         $this->authorize('view-projects');
 
         $this->week = $this->monday()->toDateString();
+        $this->weekend = (bool) auth()->user()->board_weekend;
+    }
+
+    /**
+     * Remember the weekend toggle for the next visit.
+     */
+    public function updatedWeekend(): void
+    {
+        auth()->user()->update(['board_weekend' => $this->weekend]);
     }
 
     public function previousWeek(): void

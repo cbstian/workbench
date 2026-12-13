@@ -256,22 +256,33 @@ it('keeps the shared row order and a personal hide', function () {
         ->assertSee('Alfa');
 });
 
-it('puts the week and the weekend in the address and snaps to Monday', function () {
+it('puts the week in the address and snaps to Monday', function () {
     [$owner, $workspace] = superAdminWithWorkspace();
     Project::factory()->for($workspace)->create(['name' => 'Semana visible']);
 
-    $this->actingAs($owner)
-        ->get(route('board.index', ['semana' => '2026-11-18', 'fin_de_semana' => 1]))
+    Livewire::actingAs($owner)
+        ->withQueryParams(['semana' => '2026-11-18'])
+        ->test(Index::class)
+        ->assertSet('week', '2026-11-16')
+        ->call('currentWeek');
+});
+
+it('remembers the weekend toggle for the next visit', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    Project::factory()->for($workspace)->create(['name' => 'Semana visible']);
+
+    Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSet('weekend', false)
+        ->set('weekend', true);
+
+    expect($owner->fresh()->board_weekend)->toBeTrue();
+
+    $this->actingAs($owner->fresh())
+        ->get(route('board.index'))
         ->assertOk()
         ->assertSeeText('Sáb')
         ->assertSeeText('Dom');
-
-    Livewire::actingAs($owner)
-        ->withQueryParams(['semana' => '2026-11-18', 'fin_de_semana' => 1])
-        ->test(Index::class)
-        ->assertSet('week', '2026-11-16')
-        ->assertSet('weekend', true)
-        ->call('currentWeek');
 });
 
 it('opens the distraction-free view from the address and leaves it', function () {
