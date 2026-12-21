@@ -460,7 +460,8 @@ class Index extends Component
             ->when($this->hidePaused, fn (Builder $query) => $query->whereNull('paused_at'))
             ->when($this->selectedClientIds() !== [], fn (Builder $query) => $query->whereIn('client_id', $this->selectedClientIds()))
             ->search($this->search)
-            ->select(['id', 'uuid', 'workspace_id', 'name', 'icon', 'priority', 'due_on', 'paused_at', 'board_position'])
+            ->select(['id', 'uuid', 'workspace_id', 'client_id', 'name', 'icon', 'priority', 'due_on', 'paused_at', 'board_position'])
+            ->with('client:id,name')
             ->withCount(['tasks as open_overdue_tasks_count' => fn (Builder $query) => $query->openPastDue()])
             ->onBoard()
             ->get();

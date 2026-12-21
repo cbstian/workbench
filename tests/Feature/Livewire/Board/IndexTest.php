@@ -332,6 +332,21 @@ it('uses America/Santiago for today when UTC is already the next day', function 
     }
 });
 
+it('shows the organization of each project that has one', function () {
+    [$owner, $workspace] = superAdminWithWorkspace();
+    $client = Client::factory()->for($workspace)->create(['name' => 'Sistema Ventas']);
+    Project::factory()->for($workspace)->for($client)->create(['name' => 'Servicio API']);
+    Project::factory()->for($workspace)->create(['name' => 'Proyecto suelto']);
+
+    $html = Livewire::actingAs($owner)
+        ->test(Index::class)
+        ->assertSeeText('Proyecto suelto')
+        ->assertSeeHtml('title="Organización: Sistema Ventas"')
+        ->html();
+
+    expect(substr_count($html, 'title="Organización: '))->toBe(1);
+});
+
 it('filters the board by organization and tolerates a cleared filter', function () {
     [$owner, $workspace] = superAdminWithWorkspace();
     $client = Client::factory()->for($workspace)->create(['name' => 'Sistema Ventas']);

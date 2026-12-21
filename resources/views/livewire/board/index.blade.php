@@ -145,6 +145,14 @@
                                            ])><x-ui.item-icon :value="$project->icon" class="align-[-0.125em]" /> {{ $project->name }}</a>
                                     </div>
 
+                                    @if ($project->client)
+                                        <p class="mt-0.5 flex items-center gap-0.5 text-[10px] text-ink-muted" title="Organización: {{ $project->client->name }}">
+                                            <x-icon icon="building-office" class="size-3 shrink-0" />
+                                            <span class="sr-only">Organización:</span>
+                                            <span class="min-w-0 truncate">{{ $project->client->name }}</span>
+                                        </p>
+                                    @endif
+
                                     <div class="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px]">
                                         @if ($project->isPaused())
                                             <span class="inline-flex items-center gap-0.5 rounded border border-line bg-surface px-1 font-medium text-ink-muted">
